@@ -227,7 +227,8 @@
       <label>Titreşim/flaş azalt (fotosensitivite) <input type="checkbox" class="reducedMotionCheck"></label>
       <label>Görsel kalite
         <select class="qualitySel">
-          <option value="high" selected>Yüksek (ışık + sis efekti)</option>
+          <option value="auto" selected>Otomatik (cihaza göre akıcı)</option>
+          <option value="high">Yüksek (ışık + sis efekti)</option>
           <option value="low">Düşük (daha hızlı)</option>
         </select>
       </label>
@@ -282,7 +283,8 @@
       <label>Titreşim/flaş azalt (fotosensitivite) <input type="checkbox" class="reducedMotionCheck"></label>
       <label>Görsel kalite
         <select class="qualitySel">
-          <option value="high" selected>Yüksek (ışık + sis efekti)</option>
+          <option value="auto" selected>Otomatik (cihaza göre akıcı)</option>
+          <option value="high">Yüksek (ışık + sis efekti)</option>
           <option value="low">Düşük (daha hızlı)</option>
         </select>
       </label>
@@ -354,13 +356,14 @@ function saveSettings() {
     }));
   } catch (e) {}
 }
+let qualityExplicit = false;
 function loadSettings() {
   try {
     const s = JSON.parse(localStorage.getItem('sonSayfaSettings') || 'null');
     if (!s) return;
     if (typeof s.sensitivity === 'number') settings.sensitivity = s.sensitivity;
     settings.invertY = !!s.invertY;
-    if (s.quality === 'low' || s.quality === 'high') settings.quality = s.quality;
+    if (s.quality === 'low' || s.quality === 'high' || s.quality === 'auto') { settings.quality = s.quality; qualityExplicit = true; }
     if (typeof s.reducedMotion === 'boolean') settings.reducedMotion = s.reducedMotion;
     if (typeof s.volume === 'number') settings.volume = s.volume;
     if (s.difficulty && DIFFS[s.difficulty]) {
@@ -369,8 +372,6 @@ function loadSettings() {
     }
   } catch (e) {}
 }
-loadSettings();
-
 // ---------- Sabitler ----------
 const TILE = 2;                 // karo boyutu (metre)
 let W = 31, H = 23;             // hastane kat planı ızgarası (buildHospitalGrid doldurur)
@@ -394,9 +395,10 @@ const PILL_SPOTS = [
 
 // ---------- Ayarlar (menüden) ----------
 const settings = {
-  sensitivity: 1, invertY: false, quality: 'high', volume: 0.9,
+  sensitivity: 1, invertY: false, quality: 'auto', volume: 0.9,
   reducedMotion: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches),
 };
+loadSettings();   // settings tanimindan sonra cagrilmali (TDZ bug'i duzeltildi)
 
 // ---------- Durum ----------
 let scene, camera, renderer, clock, composer, bloomPass, horrorPass;
@@ -440,6 +442,7 @@ let elapsed = 0, huntTimer = 0, monsterAwake = false;
 let colliders = [];             // {minX,maxX,minZ,maxZ}
 let grid = [];                  // 1 = duvar
 let pages = [], batteries = [], pills = [], flickerLights = [], fogSprites = [];
+const _flickerTint = new THREE.Color(1, 0.9, 0.68);   // kare basina Color tahsisini onler
 let monster, monsterParts = {}, monsterPath = [], monsterWaypoint = null, monsterRepathTimer = 0, monsterMixer = null;
 let monsterModelType = 'procedural';           // 'spider' olunca hazır GLB modeli + animasyonları kullanılır
 let smilyHeadBone = null, smilyJawBone = null, headTrackYaw = 0;
@@ -10863,8 +10866,8 @@ function updatePlayer(dt) {
     if (p.taken) continue;
     const d = Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z);
     if (d < bestD) {
-      const to = new THREE.Vector3(p.pos.x - player.pos.x, 0, p.pos.z - player.pos.z).normalize();
-      if (to.dot(fwd) > 0.25 || d < 1.3) { interactTarget = { type: 'page', ref: p, text: 'Sigortayı Al' }; bestD = d; }
+      const dotP = d > 0.001 ? ((p.pos.x - player.pos.x) / d) * fwd.x + ((p.pos.z - player.pos.z) / d) * fwd.z : 1;
+      if (dotP > 0.25 || d < 1.3) { interactTarget = { type: 'page', ref: p, text: 'Sigortayı Al' }; bestD = d; }
     }
   }
   // Kayıtlar (okunabilir hikâye notları)
@@ -10872,8 +10875,8 @@ function updatePlayer(dt) {
     if (n.taken) continue;
     const d = Math.hypot(n.pos.x - player.pos.x, n.pos.z - player.pos.z);
     if (d < 2.2) {
-      const to = new THREE.Vector3(n.pos.x - player.pos.x, 0, n.pos.z - player.pos.z).normalize();
-      if (to.dot(fwd) > 0.1 || d < 1.2) { interactTarget = { type: 'note', ref: n, text: 'Kaydı Oku' }; bestD = d; }
+      const dotN = d > 0.001 ? ((n.pos.x - player.pos.x) / d) * fwd.x + ((n.pos.z - player.pos.z) / d) * fwd.z : 1;
+      if (dotN > 0.1 || d < 1.2) { interactTarget = { type: 'note', ref: n, text: 'Kaydı Oku' }; bestD = d; }
     }
   }
   const dPanel = Math.hypot(panelPos.x - player.pos.x, panelPos.z - player.pos.z);
@@ -10909,6 +10912,8 @@ function updateHUD() {
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
+  updateAutoQuality();
+  updateLightCulling(dt);
 
   if (gameState === 'playing' || gameState === 'jumpscare' || gameState === 'won-anim') {
     elapsed += dt;
@@ -10922,7 +10927,8 @@ function animate() {
       updateWatcher(dt);
       updateDirector();
       for (const u of frameUpdaters) { try { u(dt, elapsed); } catch (e) { if (!_fuErrorLogged) { _fuErrorLogged = true; console.warn('v4 updater error:', e); } } }
-      updateHUD();
+      hudTimer -= dt;
+      if (hudTimer <= 0) { hudTimer = 0.1; updateHUD(); }
       // Ani sessizlik olayı: ortam sesi kısılır
       if (actx && masterGain) {
         if (silenceTimer > 0) silenceTimer -= dt;
@@ -11116,7 +11122,7 @@ function animate() {
       const gate = Math.sin(elapsed * 41) > -0.25 ? 1 : (settings.reducedMotion ? 0.55 : 0.06);
       for (const f of flickerLights) {
         f.light.intensity = f.base * gate * rand(0.7, 1);
-        f.fix.material.color.setScalar(0.25 + gate * 0.6).multiply(new THREE.Color(1, 0.9, 0.68));
+        f.fix.material.color.setScalar(0.25 + gate * 0.6).multiply(_flickerTint);
       }
       if (exitLight) exitLight.intensity *= 0.4;
     } else {
@@ -11125,7 +11131,7 @@ function animate() {
         const n = Math.sin(elapsed * 47 + f.seed) * Math.sin(elapsed * 13.7);
         const onOff = n > 0.25 ? 1 : (Math.random() < 0.3 ? (settings.reducedMotion ? 0.6 : 0.15) : 0.75);
         f.light.intensity = f.base * onOff;
-        f.fix.material.color.setScalar(0.4 + onOff * 0.6).multiply(new THREE.Color(1, 0.9, 0.68));
+        f.fix.material.color.setScalar(0.4 + onOff * 0.6).multiply(_flickerTint);
       }
     }
 
@@ -11153,6 +11159,22 @@ function animate() {
     if (u.uJumpscare) u.uJumpscare.value = gameState === 'jumpscare' ? (settings.reducedMotion ? 0.3 : 1) : 0;
     u.uSanityLow.value = rmScale * clamp(1 - sanity / 45, 0, 1);
     u.uShake.value = Math.min(shakeAmt, 1.1);
+  }
+  if (flashlight) {
+    const onNow = !!flashlight.visible;
+    if (onNow) {
+      let dirty = !_shadowWasOn || !_shadowLastPos || _shadowLastPos.distanceToSquared(flashlight.position) > 0.004;
+      if (!dirty && monster && _shadowLastMon && _shadowLastMon.distanceToSquared(monster.position) > 0.01) dirty = true;
+      if (!dirty && rake && _shadowLastRake && _shadowLastRake.distanceToSquared(rake.position) > 0.01) dirty = true;
+      if (dirty) {
+        renderer.shadowMap.needsUpdate = true;
+        if (!_shadowLastPos) _shadowLastPos = new THREE.Vector3();
+        _shadowLastPos.copy(flashlight.position);
+        if (monster) { if (!_shadowLastMon) _shadowLastMon = new THREE.Vector3(); _shadowLastMon.copy(monster.position); }
+        if (rake) { if (!_shadowLastRake) _shadowLastRake = new THREE.Vector3(); _shadowLastRake.copy(rake.position); }
+      }
+    }
+    _shadowWasOn = onNow;
   }
   if (composer) composer.render();
   else renderer.render(scene, camera);
@@ -11225,15 +11247,20 @@ function mergeStaticGeometry() {
     if (!o.isMesh || o.isSkinnedMesh || excluded.has(o)) return;
     const m = o.material;
     if (!m || !m.isMeshStandardMaterial || !o.castShadow) return;
-    if (!byMat.has(m.uuid)) byMat.set(m.uuid, { mat: m, geos: [] });
+    // Bolgesel birlestirme: materyal + 16m'lik bolge (frustum culling dev mesh'leri eleyemezdi; bolgesel mesh'ler elenir)
+    const wel = o.matrixWorld.elements;
+    const bqx = Math.max(0, Math.min(5, Math.floor(wel[12] / 16) + 3));
+    const bqz = Math.max(0, Math.min(5, Math.floor(wel[14] / 16) + 3));
+    const bkey = m.uuid + '|' + bqx + '|' + bqz;
+    if (!byMat.has(bkey)) byMat.set(bkey, { mat: m, geos: [], meshes: [] });
     const geo = o.geometry.index ? o.geometry.clone().toNonIndexed() : o.geometry.clone();
     geo.applyMatrix4(o.matrixWorld);
-    byMat.get(m.uuid).geos.push(geo);
-    toRemove.push(o);
+    byMat.get(bkey).geos.push(geo);
+    byMat.get(bkey).meshes.push(o);
   });
   let mergedCount = 0;
-  for (const { mat, geos } of byMat.values()) {
-    if (geos.length < 2) continue;
+  for (const { mat, geos, meshes } of byMat.values()) {
+    if (geos.length < 2) continue;   // tekil mesh'ler yerinde kalir (BOLGESEL birlestirmede kritik)
     let merged = null;
     try { merged = mergeGeometries(geos, false); } catch (e) { merged = null; }
     if (!merged) continue;
@@ -11242,10 +11269,94 @@ function mergeStaticGeometry() {
     mesh.castShadow = true; mesh.receiveShadow = true;
     scene.add(mesh);
     mergedCount++;
+    meshes.forEach(o => { toRemove.push(o); });
   }
   toRemove.forEach(o => { if (o.parent) o.parent.remove(o); try { o.geometry.dispose(); } catch (e) {} });
   console.info('[perf] statik mesh birlestirildi:', toRemove.length, '->', mergedCount, 'draw call (tahmini)');
   window.__mergedStats = { from: toRemove.length, to: mergedCount };
+}
+
+
+// ---------- Kalite yonetimi: Otomatik olcekleme + isik eleme (zayif cihazda da akici) ----------
+const Q_STEPS = [2, 1.75, 1.5, 1.25, 1, 0.85, 0.7];
+let autoPR = 2, autoQFrames = 0, autoQLast = performance.now(), autoQGood = 0, autoQBad = 0, hudTimer = 0;
+let cullableLights = [], lightCullTimer = 0;
+let _shadowLastPos = null, _shadowLastMon = null, _shadowLastRake = null, _shadowWasOn = false;
+function qCapPR() { return Math.min(window.devicePixelRatio || 1, 2); }
+function applyPixelRatio(pr) { if (!renderer) return; renderer.setPixelRatio(pr); if (composer) composer.setPixelRatio(pr); }
+function setShadowSize(s) {
+  if (!flashlight || flashlight.shadow.mapSize.x === s) return;
+  flashlight.shadow.mapSize.set(s, s);
+  if (flashlight.shadow.map) { flashlight.shadow.map.dispose(); flashlight.shadow.map = null; }
+}
+function applyQualitySetting() {
+  const q = settings.quality;
+  autoQBad = 0; autoQGood = 0;
+  const cap = qCapPR();
+  if (q === 'low') {
+    autoPR = 1;
+    if (bloomPass) bloomPass.enabled = false;
+    setShadowSize(1024);
+  } else if (q === 'high') {
+    autoPR = cap;
+    if (bloomPass) bloomPass.enabled = true;
+    setShadowSize(isTouch ? 1024 : 2048);
+  } else {   // auto: cihaz kapasitesine gore baslar, governor dusurur/yukseltir
+    autoPR = Math.min(cap, isTouch ? 1.5 : 2);
+    if (bloomPass) bloomPass.enabled = !isTouch;
+    setShadowSize(isTouch ? 1024 : 2048);
+  }
+  applyPixelRatio(Math.min(autoPR, cap));
+}
+function qFloorPR() { return settings.quality === 'high' ? 1 : settings.quality === 'low' ? 1 : 0.7; }
+function qStepDown() {
+  const floor = qFloorPR();
+  const cur = Math.min(autoPR, qCapPR());
+  let idx = Q_STEPS.findIndex(s => Math.abs(s - cur) < 0.01);
+  if (idx < 0) idx = 0;
+  if (idx < Q_STEPS.length - 1 && Q_STEPS[idx + 1] >= floor) { autoPR = Q_STEPS[idx + 1]; applyPixelRatio(Math.min(autoPR, qCapPR())); return true; }
+  if (bloomPass && bloomPass.enabled) { bloomPass.enabled = false; return true; }
+  if (flashlight && flashlight.shadow.mapSize.x > 1024) { setShadowSize(1024); return true; }
+  return false;
+}
+function qStepUp() {
+  const cap = settings.quality === 'auto' ? Math.min(qCapPR(), isTouch ? 1.5 : 2) : qCapPR();
+  const cur = Math.min(autoPR, qCapPR());
+  let idx = Q_STEPS.findIndex(s => Math.abs(s - cur) < 0.01);
+  if (idx > 0) { autoPR = Math.min(Q_STEPS[idx - 1], cap); applyPixelRatio(Math.min(autoPR, qCapPR())); return true; }
+  if (bloomPass && !bloomPass.enabled && settings.quality !== 'low' && !(settings.quality === 'auto' && isTouch)) { bloomPass.enabled = true; return true; }
+  if (flashlight && flashlight.shadow.mapSize.x < (isTouch ? 1024 : 2048)) { setShadowSize(isTouch ? 1024 : 2048); return true; }
+  return false;
+}
+function updateAutoQuality() {
+  autoQFrames++;
+  const now = performance.now();
+  const el = now - autoQLast;
+  if (el < 1200) return;
+  const fps = autoQFrames * 1000 / el;
+  autoQFrames = 0; autoQLast = now;
+  if (gameState !== 'playing' && gameState !== 'jumpscare' && gameState !== 'won-anim') return;
+  if (settings.quality === 'low') return;
+  if (fps < 42) { autoQBad++; autoQGood = 0; if (autoQBad >= 1) { qStepDown(); autoQBad = 0; } }
+  else if (fps > 57) { autoQGood++; autoQBad = 0; if (autoQGood >= 3) { qStepUp(); autoQGood = 0; } }
+  else { autoQGood = 0; autoQBad = 0; }
+}
+function collectCullableLights() {
+  cullableLights = [];
+  if (!scene) return;
+  scene.traverse(o => { if (o.isPointLight && o !== flashLightPoint && o !== exitLight) cullableLights.push(o); });
+}
+function updateLightCulling(dt) {
+  if (!cullableLights.length || !player) return;
+  lightCullTimer -= dt;
+  if (lightCullTimer > 0) return;
+  lightCullTimer = 0.4;
+  const px = player.pos.x, pz = player.pos.z;
+  const arr = cullableLights;
+  for (let i = 0; i < arr.length; i++) { const dx = arr[i].position.x - px, dz = arr[i].position.z - pz; arr[i].__d = dx * dx + dz * dz; }
+  arr.sort((a, b) => a.__d - b.__d);
+  const maxN = isTouch ? 6 : 8;   // sahnede kalan PointLight'lar: isik basina fragment maliyeti dusurulur (armaturler hep gorunur)
+  for (let i = 0; i < arr.length; i++) arr[i].visible = i < maxN;
 }
 
 // ---------- Başlatma ----------
@@ -11254,11 +11365,12 @@ function init() {
   scene.background = new THREE.Color(0x020203);
   scene.fog = new THREE.FogExp2(0x040405, 0.04);
   camera = new THREE.PerspectiveCamera(74, innerWidth / innerHeight, 0.08, 120);
-  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ antialias: !isTouch, powerPreference: 'high-performance' });
   renderer.setSize(innerWidth, innerHeight);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;   // golge yalnizca hareket varken uretir (asagida dirty kontrolu)
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.28;
   document.body.appendChild(renderer.domElement);
@@ -11271,6 +11383,8 @@ function init() {
   buildFlashlight();
   buildWatcher();
   mergeStaticGeometry();
+  collectCullableLights();
+  updateLightCulling(1);
   clock = new THREE.Clock();
 
   // Post-processing zinciri: render -> bloom -> korku shader -> çıkış
@@ -11314,11 +11428,8 @@ function init() {
   document.querySelectorAll('.qualitySel').forEach(el => el.addEventListener('change', () => {
     settings.quality = el.value;
     document.querySelectorAll('.qualitySel').forEach(o => { if (o !== el) o.value = el.value; });
-    const low = settings.quality === 'low';
-    if (bloomPass) bloomPass.enabled = !low;
-    const pr = low ? 1 : Math.min(devicePixelRatio, 2);
-    renderer.setPixelRatio(pr);
-    if (composer) composer.setPixelRatio(pr);
+    qualityExplicit = true;
+    applyQualitySetting();
     saveSettings();
   }));
   // Kaydedilmiş ayarları arayüze yansıt + mobilde varsayılan düşük kalite
@@ -11326,13 +11437,9 @@ function init() {
   document.querySelectorAll('.invertYCheck').forEach(el => el.checked = settings.invertY);
   document.querySelectorAll('.volRange').forEach(el => el.value = Math.round(settings.volume * 100));
   document.querySelectorAll('.reducedMotionCheck').forEach(el => el.checked = settings.reducedMotion);
-  if (isTouch && settings.quality !== 'low') settings.quality = 'low';
+  if (isTouch && !qualityExplicit) settings.quality = 'auto';
   document.querySelectorAll('.qualitySel').forEach(el => el.value = settings.quality);
-  if (settings.quality === 'low') {
-    if (bloomPass) bloomPass.enabled = false;
-    renderer.setPixelRatio(1);
-    if (composer) composer.setPixelRatio(1);
-  }
+  applyQualitySetting();
 
   $('startBtn').addEventListener('click', startGame);
   $('mpCreateBtn').addEventListener('click', () => startMP(true));
