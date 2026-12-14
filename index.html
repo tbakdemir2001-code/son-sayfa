@@ -44,6 +44,8 @@
   #sanityFill.low { background:linear-gradient(90deg,#c1121f,#ff6b6b); animation:blink .35s infinite alternate; }
   #crouchIndicator { position:absolute; left:50%; bottom:12%; transform:translateX(-50%); font-size:11px; font-weight:800;
     letter-spacing:3px; color:#9fd8ff; background:rgba(0,0,0,.5); padding:4px 12px; border-radius:12px; border:1px solid rgba(159,216,255,.4); }
+  #mpPlayers { position:absolute; top:84px; right:18px; background:rgba(0,0,0,.55); border:1px solid rgba(255,255,255,.15);
+    color:#cfc7b4; font-size:12px; font-weight:600; padding:6px 12px; border-radius:6px; }
   #batteryFill.low { background:linear-gradient(90deg,#c1121f,#ff6b6b); animation:blink .4s infinite alternate; }
   @keyframes blink { from{opacity:1} to{opacity:.35} }
 
@@ -161,6 +163,7 @@
     <div id="timerText">00:00</div>
     <div id="pagesText">🔌 0 / 3 SİGORTA</div>
   </div>
+  <div id="mpPlayers" class="hidden"></div>
   <div id="barsBox">
     <div class="barRow"><span>FENER</span><div class="barOuter"><div id="batteryFill" class="barInner"></div></div></div>
     <div class="barRow"><span>NEFES</span><div class="barOuter"><div id="staminaFill" class="barInner"></div></div></div>
@@ -209,6 +212,15 @@
           <option value="low">Düşük (daha hızlı)</option>
         </select>
       </label>
+    </div>
+    <div class="settingsBox" id="mpBox">
+      <label>Oyuncu adın <input id="mpName" maxlength="16" placeholder="Oyuncu" style="background:#141414;color:#e8e0d0;border:1px solid #444;border-radius:5px;padding:5px 9px;width:160px;font-family:'Inter',sans-serif;"></label>
+      <label>Oda kodu <input id="mpCode" maxlength="6" placeholder="SSXXXX" style="background:#141414;color:#e8e0d0;border:1px solid #444;border-radius:5px;padding:5px 9px;width:120px;font-family:'Inter',sans-serif;text-transform:uppercase;"></label>
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:2px">
+        <button class="diffBtn" id="mpCreateBtn">🌐 ODA KUR</button>
+        <button class="diffBtn" id="mpJoinBtn">KATIL</button>
+      </div>
+      <div id="mpStatus" style="font-size:12px;color:#8a8271;margin-top:8px;text-align:center">Çevrimiçi: aynı adresten açan arkadaşınla aynı kodu kullan.</div>
     </div>
     <button class="bigBtn" id="startBtn">OYUNA BAŞLA</button>
     <div class="controlsGrid">
@@ -8686,6 +8698,7 @@ function startGame() {
   elapsed = 0; huntTimer = 0; monsterAwake = false;
   pagesCollected = 0; battery = 100; stamina = 100; shakeAmt = 0;
   sanity = 100; crouching = false; crouchAmt = 0; exhausted = false; powerOn = false; notesRead = 0;
+  if (typeof mp !== 'undefined' && mp.active) for (const e of mp.positions.values()) e.dead = false;
   vel.x = vel.z = 0; lookTarget.yaw = player.yaw; lookTarget.pitch = 0;
   monsterMode = 'dormant'; litExposure = 0; lungeCooldown = 4;
   nextAmbientEvent = elapsed + 18; nextWatcherEvent = elapsed + rand(34, 52);
@@ -8757,6 +8770,273 @@ function startJumpscare() {
   const sf = $('scareFlash');
   sf.style.background = '#900';
   sf.style.opacity = settings.reducedMotion ? 0.08 : 0.3;
+}
+
+// ---------- Çevrimiçi (aynı sunucunun /ws relay'i; oda kodları SS- önekli) ----------
+const mp = { active: false, ws: null, myId: null, hostId: null, isHost: false, roomCode: '', name: 'Oyuncu', positions: new Map(), monsterSync: null, sendTimer: 0, monsterTimer: 0 };
+const remotePlayers = new Map();
+function mpSend(data, to) {
+  if (!mp.ws || mp.ws.readyState !== 1) return;
+  const m = { t: 'game', data };
+  if (to) m.to = to;
+  try { mp.ws.send(JSON.stringify(m)); } catch (e) {}
+}
+function mpGenerateCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let c = 'SS';
+  for (let i = 0; i < 4; i++) c += chars[Math.floor(Math.random() * chars.length)];
+  return c;
+}
+function updateMpStatus() {
+  const names = [...mp.positions.values()].map(p => p.name);
+  const el = $('mpStatus');
+  if (el && mp.active) el.textContent = 'Oda ' + mp.roomCode + ' • ' + mp.name + (mp.isHost ? ' (HOST)' : '') + (names.length ? ' • ' + names.join(', ') : '');
+  const box = $('mpPlayers');
+  if (box) {
+    if (mp.active) {
+      box.classList.remove('hidden');
+      const hostName = mp.isHost ? mp.name : (mp.positions.get(mp.hostId)?.name || '...');
+      box.textContent = '👥 ' + mp.roomCode + ' • ' + (names.length + 1) + ' kişi • Host: ' + hostName;
+    } else box.classList.add('hidden');
+  }
+}
+function startMP(create) {
+  initAudioOnce();
+  const nameEl = $('mpName');
+  mp.name = ((nameEl && nameEl.value || '').trim().slice(0, 16)) || 'Oyuncu';
+  try { localStorage.setItem('sonSayfaName', mp.name); } catch (e) {}
+  let code = (($('mpCode') && $('mpCode').value) || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (create) code = mpGenerateCode();
+  else {
+    if (code.length === 4) code = 'SS' + code;
+    if (!/^SS[A-Z0-9]{4}$/.test(code)) { showToast('ODA KODU HATALI', 'Kodu kontrol et (örn. SSAB12).', 2600); return; }
+  }
+  if (location.protocol === 'file:') {
+    showToast('ÇEVRİMİÇİ BURADA ÇALIŞMAZ', 'Oyunu şuradan aç: korku-sunucu.onrender.com/son-sayfa', 3800);
+    return;
+  }
+  $('mpStatus').textContent = 'Sunucuya bağlanılıyor... (sunucu uyuyorsa ilk açılış ~30 sn sürebilir)';
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  let ws;
+  try { ws = new WebSocket(proto + '//' + location.host + '/ws'); } catch (e) { showToast('BAĞLANTI HATASI', e.message, 3000); return; }
+  mp.ws = ws; mp.roomCode = code;
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ t: 'join', room: code, create: !!create, name: mp.name }));
+    $('mpStatus').textContent = 'Odaya giriliyor: ' + code + ' ...';
+  };
+  ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } handleMPMessage(m); };
+  ws.onerror = () => { $('mpStatus').textContent = 'Bağlantı hatası — Render adresinden açtığından emin ol.'; };
+  ws.onclose = () => {
+    if (mp.active) {
+      mp.active = false;
+      showToast('BAĞLANTI KOPTU', 'Tek başına devam ediyorsun.', 2600);
+      const b = $('mpPlayers'); if (b) b.classList.add('hidden');
+    }
+  };
+}
+function handleMPMessage(m) {
+  if (m.t === 'joined') {
+    mp.myId = m.id; mp.hostId = m.hostId; mp.isHost = (m.hostId === m.id); mp.active = true;
+    (m.members || []).forEach(mem => { if (mem.id !== mp.myId) mp.positions.set(mem.id, { name: mem.name, x: 0, z: 0, yaw: 0, dead: false }); });
+    updateMpStatus();
+    showToast(mp.isHost ? 'ODA KURULDU' : 'ODAYA GİRDİN', 'Kod: ' + mp.roomCode + ' • ' + (m.members || []).length + ' kişi oyunda', 2600);
+    startGame();
+    if (mp.isHost) {
+      // Odayı hemen kilitleme: misafir girsin diye 'started' canavar uyanınca gider (yedek: 25 sn)
+      setTimeout(() => { if (mp.isHost && mp.active) { try { mp.ws.send(JSON.stringify({ t: 'started' })); } catch (e) {} } }, 25000);
+    }
+    else mpSend({ kind: 'state-req' }, mp.hostId);
+    return;
+  }
+  if (m.t === 'err') {
+    const msgs = { 'no-room': 'Oda bulunamadı — kodu kontrol et.', 'code-taken': 'Bu oda kodu dolu, başka kod dene.', 'room-full': 'Oda dolu (en fazla 4 kişi).', 'started': 'Bu oda oyuna başladı — yeni oda kur.', 'bad-room': 'Geçersiz oda kodu.' };
+    showToast('ODA HATASI', msgs[m.code] || m.code, 3000);
+    $('mpStatus').textContent = 'Hata: ' + (msgs[m.code] || m.code);
+    return;
+  }
+  if (m.t === 'peer-joined') {
+    mp.positions.set(m.id, { name: m.name, x: 0, z: 0, yaw: 0, dead: false });
+    showToast(m.name + ' katıldı', '', 1800);
+    updateMpStatus();
+    return;
+  }
+  if (m.t === 'peer-left') {
+    const av = remotePlayers.get(m.id);
+    if (av) { scene.remove(av.group); remotePlayers.delete(m.id); }
+    mp.positions.delete(m.id);
+    updateMpStatus();
+    return;
+  }
+  if (m.t === 'host-changed') {
+    const wasHost = mp.isHost;
+    mp.hostId = m.hostId; mp.isHost = (m.hostId === mp.myId);
+    if (mp.isHost && !wasHost) showToast('HOST OLDUN', 'Canavar artık sende — oda sende.', 2600);
+    updateMpStatus();
+    return;
+  }
+  if (m.t === 'peer-renamed') {
+    const e = mp.positions.get(m.id);
+    if (e) e.name = m.name;
+    updateMpStatus();
+    return;
+  }
+  if (m.t === 'game') handleMPData(m.data || {}, m.from);
+}
+function makeNameSprite(text) {
+  const [c, g] = makeCanvas(256, 64);
+  g.font = 'bold 34px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.strokeStyle = 'rgba(0,0,0,.85)'; g.lineWidth = 6; g.strokeText(text, 128, 34);
+  g.fillStyle = '#f1e6c8'; g.fillText(text, 128, 34);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
+  sp.scale.set(1.15, 0.29, 1); sp.position.y = 2.18; sp.renderOrder = 10;
+  return sp;
+}
+function createRemoteAvatar(id, entry) {
+  const g = new THREE.Group();
+  const cols = [0x2e3d4c, 0x4c2f3a, 0x2e4638, 0x3a2e4c, 0x4c3d2a];
+  let hash = 0;
+  for (const ch of id) hash += ch.charCodeAt(0);
+  const robeMat = new THREE.MeshStandardMaterial({ color: cols[hash % cols.length], roughness: 0.92 });
+  const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.52, 1.3, 12), robeMat);
+  robe.position.y = 0.65; robe.castShadow = true; g.add(robe);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.4, 6, 12), robeMat);
+  torso.position.y = 1.38; torso.castShadow = true; g.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 12),
+    new THREE.MeshStandardMaterial({ color: 0xcbbfa5, roughness: 0.85 }));
+  head.position.y = 1.82; head.scale.set(0.92, 1.12, 0.98); head.castShadow = true; g.add(head);
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
+  [-0.07, 0.07].forEach(ex => {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), eyeMat);
+    e.position.set(ex, 1.86, 0.19); g.add(e);
+  });
+  const coneGeo = new THREE.CylinderGeometry(0.03, 0.5, 3.4, 12, 1, true);
+  coneGeo.translate(0, -1.7, 0);
+  const cone = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({
+    color: 0xffe9bb, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending,
+    depthWrite: false, side: THREE.DoubleSide, fog: false,
+  }));
+  cone.rotation.x = -Math.PI / 2; cone.position.set(0, 1.35, 0.18); cone.renderOrder = 3;
+  g.add(cone);
+  const [bc, bg2] = makeCanvas(128, 128);
+  const bgrad = bg2.createRadialGradient(64, 64, 4, 64, 64, 62);
+  bgrad.addColorStop(0, 'rgba(0,0,0,0.8)'); bgrad.addColorStop(1, 'rgba(0,0,0,0)');
+  bg2.fillStyle = bgrad; bg2.fillRect(0, 0, 128, 128);
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(bc), transparent: true, depthWrite: false }));
+  blob.rotation.x = -Math.PI / 2; blob.position.y = 0.02; blob.renderOrder = 1;
+  g.add(blob);
+  g.add(makeNameSprite(entry.name || 'Oyuncu'));
+  g.position.set(entry.x || 0, 0, entry.z || 0);
+  scene.add(g);
+  remotePlayers.set(id, { group: g, target: { x: entry.x || 0, z: entry.z || 0, yaw: entry.yaw || 0, crouch: false }, phase: Math.random() * 6 });
+}
+function handleMPData(data, from) {
+  switch (data.kind) {
+    case 'pos': {
+      let e = mp.positions.get(from);
+      if (!e) {
+        e = { name: data.name || 'Oyuncu', x: data.x, z: data.z, yaw: data.yaw, dead: false };
+        mp.positions.set(from, e);
+        updateMpStatus();
+      }
+      e.x = data.x; e.z = data.z; e.yaw = data.yaw; e.name = data.name || e.name;
+      if (!remotePlayers.has(from)) createRemoteAvatar(from, e);
+      const av = remotePlayers.get(from);
+      if (av) av.target = { x: data.x, z: data.z, yaw: data.yaw, crouch: !!data.crouch };
+      break;
+    }
+    case 'monster': mp.monsterSync = data; break;
+    case 'fuse': {
+      const ref = pages[data.idx];
+      if (ref && !ref.taken) applyFuseTaken(ref, true);
+      break;
+    }
+    case 'panel': if (!powerOn) applyPower(true); break;
+    case 'caught': if (data.victim === mp.myId && gameState === 'playing') startJumpscare(); break;
+    case 'win':
+      if (gameState === 'playing') {
+        showToast('KAÇTIN!', 'Ekipçe kurtuldunuz.', 2400);
+        setTimeout(() => { if (gameState === 'playing') endGame(true); }, 900);
+      }
+      break;
+    case 'state-req':
+      if (mp.isHost && monster) {
+        mpSend({
+          kind: 'state',
+          fuses: pages.map((p, i) => p.taken ? i : -1).filter(i => i >= 0),
+          power: powerOn,
+          monster: { x: monster.position.x, z: monster.position.z, yaw: monster.rotation.y, mode: monsterMode, awake: monsterAwake },
+        }, from);
+      }
+      break;
+    case 'state': {
+      (data.fuses || []).forEach(idx => { const ref = pages[idx]; if (ref && !ref.taken) applyFuseTaken(ref, true); });
+      if (data.power && !powerOn) applyPower(true);
+      if (data.monster) {
+        mp.monsterSync = { ...data.monster, lunge: false };
+        monster.position.set(data.monster.x, 0, data.monster.z);
+        monster.rotation.y = data.monster.yaw;
+        monsterMode = data.monster.mode || 'stalk';
+        if (data.monster.awake) monsterAwake = true;
+      }
+      break;
+    }
+  }
+}
+function syncMonsterFromHost(dt) {
+  const s = mp.monsterSync;
+  if (!s || !monster) return;
+  const px = monster.position.x, pz = monster.position.z;
+  monster.position.x = damp(monster.position.x, s.x, 12, dt);
+  monster.position.z = damp(monster.position.z, s.z, 12, dt);
+  monster.rotation.y = angleLerp(monster.rotation.y, s.yaw || 0, Math.min(1, dt * 10));
+  const moved = Math.hypot(monster.position.x - px, monster.position.z - pz);
+  monsterNowSpeed = damp(monsterNowSpeed, moved / Math.max(dt, 0.001), 8, dt);
+  if (moved > 0.001) walkPhase += dt * monsterNowSpeed * 2.4;
+  monsterMode = s.mode || 'stalk';
+  if (s.awake && !monsterAwake) monsterAwake = true;
+  if (s.lunge) lungeTimer = Math.max(lungeTimer, 0.12);
+  if (monsterModelType !== 'procedural') {
+    if (monsterMode === 'stunned') setMonsterAction('idle', 0.25);
+    else if (s.lunge) setMonsterAction('jump', 1.3);
+    else if (monsterNowSpeed < 0.2) setMonsterAction('idle', 0.8);
+    else if (monsterMode === 'chase') setMonsterAction('walk', 1.75);
+    else if (monsterMode === 'retreat') setMonsterAction('walk', 1.25);
+    else setMonsterAction('walk', 0.6);
+    monster.position.y = monsterNowSpeed > 0.3 ? Math.abs(Math.sin(walkPhase)) * 0.045 : 0;
+  } else if (monsterParts.armL) {
+    const ph = walkPhase;
+    monsterParts.armL.rotation.x = Math.sin(ph) * 0.5;
+    monsterParts.armR.rotation.x = Math.sin(ph + Math.PI) * 0.5;
+    monster.position.y = monsterNowSpeed > 0.3 ? Math.abs(Math.sin(ph)) * 0.05 : 0;
+  }
+  if (monsterBlob) monsterBlob.position.set(monster.position.x, 0.02, monster.position.z);
+}
+function mpTick(dt) {
+  if (!mp.active) return;
+  mp.sendTimer -= dt;
+  if (mp.sendTimer <= 0) {
+    mp.sendTimer = 0.066;
+    mpSend({ kind: 'pos', name: mp.name, x: player.pos.x, z: player.pos.z, yaw: player.yaw, pitch: player.pitch, crouch: crouching });
+    mp.positions.set(mp.myId, { name: mp.name, x: player.pos.x, z: player.pos.z, yaw: player.yaw, dead: false });
+  }
+  if (mp.isHost) {
+    mp.monsterTimer -= dt;
+    if (mp.monsterTimer <= 0) {
+      mp.monsterTimer = 0.1;
+      mpSend({ kind: 'monster', x: monster.position.x, z: monster.position.z, yaw: monster.rotation.y, mode: monsterMode, awake: monsterAwake, lunge: lungeTimer > 0 });
+    }
+  }
+  for (const av of remotePlayers.values()) {
+    const p = av.group.position, tg = av.target;
+    const dx = tg.x - p.x, dz = tg.z - p.z;
+    const dist = Math.hypot(dx, dz);
+    p.x = damp(p.x, tg.x, 10, dt); p.z = damp(p.z, tg.z, 10, dt);
+    av.group.rotation.y = angleLerp(av.group.rotation.y, Math.atan2(-Math.sin(tg.yaw), -Math.cos(tg.yaw)), Math.min(1, dt * 10));
+    if (dist > 0.05) av.phase += dt * dist * 4.2;
+    p.y = Math.abs(Math.sin(av.phase)) * 0.05;
+    av.group.scale.y = damp(av.group.scale.y, tg.crouch ? 0.78 : 1, 10, dt);
+  }
 }
 
 // ---------- Girdi ----------
@@ -8888,23 +9168,41 @@ function toggleFlashlight() {
   flashlightOn = !flashlightOn;
   playClick();
 }
+function applyFuseTaken(ref, silent = false) {
+  if (!ref || ref.taken) return;
+  ref.taken = true;
+  scene.remove(ref.group);
+  pagesCollected++;
+  updateObjective();
+  if (silent) return;
+  playPickupPage(); playWhisper(rand(-0.8, 0.8));
+  if (pagesCollected >= TOTAL_PAGES) {
+    showToast('TÜM SİGORTALAR TAMAM!', 'Şimdi Elektrik Odası paneline tak!', 3800);
+    playUnlock();
+  } else {
+    const sub = pagesCollected === 1 ? 'Biri tamam; o hâlâ oralarda bir yerde.' : 'Son sigorta kaldı; sesini duyuyor olabilir.';
+    showToast(`SİGORTA ${pagesCollected}/${TOTAL_PAGES}`, sub, 3200);
+  }
+}
+function applyPower(silent = false) {
+  if (powerOn) return;
+  powerOn = true;
+  lightSurgeTimer = Math.max(lightSurgeTimer, 2.2);
+  exitLight.color.setHex(0x2bff88);
+  panelLightMats.forEach(m => m.color.setHex(0x2bff88));
+  updateObjective();
+  if (silent) return;
+  playUnlock(); playClang(0);
+  playSFX('buzz', { vol: 0.5 }); playSFX('elevator', { vol: 0.7, rate: 0.95 });
+  showToast('ELEKTRİK GELDİ!', 'Asansör çalışıyor — holdeki asansöre KOŞ!', 4200);
+}
 function tryInteract() {
   if (!interactTarget) return;
   const { type, ref } = interactTarget;
   if (type === 'page' && !ref.taken) {
-    ref.taken = true;
-    scene.remove(ref.group);
-    pagesCollected++;
-    playPickupPage(); playWhisper(rand(-0.8, 0.8));
-    updateObjective();
-    if (pagesCollected >= TOTAL_PAGES) {
-      showToast('TÜM SİGORTALAR TAMAM!', 'Şimdi Elektrik Odası paneline tak!', 3800);
-      playUnlock();
-    } else {
-      const sub = pagesCollected === 1 ? 'Biri tamam; o hâlâ oralarda bir yerde.' : 'Son sigorta kaldı; sesini duyuyor olabilir.';
-      showToast(`SİGORTA ${pagesCollected}/${TOTAL_PAGES}`, sub, 3200);
-    }
-    showToastThrottled();
+    const idx = pages.indexOf(ref);
+    applyFuseTaken(ref);
+    if (mp.active) mpSend({ kind: 'fuse', idx });
   } else if (type === 'note' && !ref.taken) {
     ref.taken = true; notesRead++;
     sanity = clamp(sanity - 3, 0, 100);
@@ -8915,14 +9213,8 @@ function tryInteract() {
       playClick();
       showToast('PANEL AÇIK', 'Elektrik var. Asansöre koş!', 2000);
     } else if (pagesCollected >= TOTAL_PAGES) {
-      powerOn = true;
-      playUnlock(); playClang(0);
-      playSFX('buzz', { vol: 0.5 }); playSFX('elevator', { vol: 0.7, rate: 0.95 });
-      lightSurgeTimer = Math.max(lightSurgeTimer, 2.2);
-      exitLight.color.setHex(0x2bff88);
-      panelLightMats.forEach(m => m.color.setHex(0x2bff88));
-      showToast('ELEKTRİK GELDİ!', 'Asansör çalışıyor — holdeki asansöre KOŞ!', 4200);
-      updateObjective();
+      applyPower();
+      if (mp.active) mpSend({ kind: 'panel' });
     } else {
       playLocked();
       showToast('SİGORTA EKSİK', `${TOTAL_PAGES - pagesCollected} sigorta daha gerekli. Panel çalışmıyor.`, 2400);
@@ -8930,6 +9222,7 @@ function tryInteract() {
   } else if (type === 'exit') {
     if (pagesCollected >= TOTAL_PAGES && powerOn) {
       playUnlock(); playSFX('door', { vol: 0.6, rate: 0.85 }); playSFX('elevator', { vol: 0.85, rate: 0.8 });
+      if (mp.active) mpSend({ kind: 'win' });
       gameState = 'won-anim';
       // Asansör kapanır, ekran kararır, kısa epilog
       const fb = $('fadeBlack'), ft = $('fadeText');
@@ -9017,6 +9310,7 @@ function initTouch() {
 let stunTimer = 0, retreatTile = null, headSnapYaw = 0;
 function updateMonster(dt) {
   if (!monster) return;
+  if (mp.active && !mp.isHost) { syncMonsterFromHost(dt); return; }
   const mPos = monster.position;
   const distToPlayer = Math.hypot(player.pos.x - mPos.x, player.pos.z - mPos.z);
   const dxP = mPos.x - player.pos.x, dzP = mPos.z - player.pos.z;
@@ -9040,6 +9334,7 @@ function updateMonster(dt) {
     }
     if (huntTimer > 11) {
       monsterAwake = true; monsterMode = 'stalk';
+      if (mp.active && mp.isHost) { try { mp.ws.send(JSON.stringify({ t: 'started' })); } catch (e) {} }
       playSting(); playMonsterShriek(monsterPan(), 0.35);
       playSFX('growl', { vol: 0.7, pan: monsterPan() });
       showToast('O UYANDI', 'Kalp atışını duyuyorsan çok yakın... KOŞ!', 3200);
@@ -9236,6 +9531,15 @@ function updateMonster(dt) {
 
   // Yakalama
   if (distToPlayer < 1.2 && gameState === 'playing') startJumpscare();
+  if (mp.active && mp.isHost) {
+    for (const [pid, rp] of mp.positions.entries()) {
+      if (!rp || rp.dead || pid === mp.myId) continue;
+      if (Math.hypot(rp.x - mPos.x, rp.z - mPos.z) < 1.2) {
+        rp.dead = true;
+        mpSend({ kind: 'caught', victim: pid });
+      }
+    }
+  }
 }
 
 // ---------- Ana güncelleme ----------
@@ -9418,6 +9722,7 @@ function animate() {
     if (gameState === 'playing') {
       updatePlayer(dt);
       updateMonster(dt);
+      mpTick(dt);
       updateWatcher(dt);
       updateDirector();
       for (const u of frameUpdaters) { try { u(dt, elapsed); } catch (e) { if (!_fuErrorLogged) { _fuErrorLogged = true; console.warn('v4 updater error:', e); } } }
@@ -9807,6 +10112,9 @@ function init() {
   }
 
   $('startBtn').addEventListener('click', startGame);
+  $('mpCreateBtn').addEventListener('click', () => startMP(true));
+  $('mpJoinBtn').addEventListener('click', () => startMP(false));
+  try { const savedName = localStorage.getItem('sonSayfaName'); if (savedName) $('mpName').value = savedName; } catch (e) {}
   $('resumeBtn').addEventListener('click', () => {
     $('pauseMenu').classList.add('hidden');
     gameState = 'playing';
@@ -9831,6 +10139,7 @@ function init() {
     get monsterMode() { return monsterMode; },
     get modelType() { return monsterModelType; },
     get sfx() { return Object.keys(sfxBuffers); },
+    get mp() { return { active: mp.active, myId: mp.myId, isHost: mp.isHost, room: mp.roomCode, members: [...mp.positions.keys()], avatars: remotePlayers.size }; },
     perf: () => {
       let lights = 0;
       const lightList = [];
