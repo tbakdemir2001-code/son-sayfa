@@ -46,6 +46,10 @@
     letter-spacing:3px; color:#9fd8ff; background:rgba(0,0,0,.5); padding:4px 12px; border-radius:12px; border:1px solid rgba(159,216,255,.4); }
   #mpPlayers { position:absolute; top:84px; right:18px; background:rgba(0,0,0,.55); border:1px solid rgba(255,255,255,.15);
     color:#cfc7b4; font-size:12px; font-weight:600; padding:6px 12px; border-radius:6px; }
+  #lobbyList { margin:16px auto 4px; max-width:440px; background:rgba(0,0,0,.5); border:1px solid rgba(255,255,255,.14); border-radius:8px; padding:10px 16px; text-align:left; }
+  .lobbyRow { display:flex; justify-content:space-between; gap:12px; padding:7px 2px; font-size:15px; color:#e8e0d0; border-bottom:1px solid rgba(255,255,255,.07); }
+  .lobbyRow:last-child { border-bottom:none; }
+  .readyOn { color:#7bf1a8; font-weight:800; }
   #batteryFill.low { background:linear-gradient(90deg,#c1121f,#ff6b6b); animation:blink .4s infinite alternate; }
   @keyframes blink { from{opacity:1} to{opacity:.35} }
 
@@ -67,6 +71,18 @@
   #dangerVignette { position:fixed; inset:0; pointer-events:none; z-index:4; opacity:0;
     background:radial-gradient(ellipse at center, transparent 35%, rgba(120,0,0,.45) 80%, rgba(160,0,0,.85) 100%); }
   #scareFlash { position:fixed; inset:0; pointer-events:none; z-index:8; background:#900; opacity:0; }
+  #bloodSplatter { position:fixed; inset:-4%; pointer-events:none; z-index:9; opacity:0; transition:opacity .12s linear;
+    background:
+      radial-gradient(circle at 22% 18%, rgba(110,0,0,.85), transparent 16%),
+      radial-gradient(circle at 78% 12%, rgba(90,0,0,.8), transparent 13%),
+      radial-gradient(circle at 65% 55%, rgba(130,0,0,.75), transparent 19%),
+      radial-gradient(circle at 18% 72%, rgba(100,0,0,.8), transparent 15%),
+      radial-gradient(circle at 45% 88%, rgba(80,0,0,.85), transparent 14%),
+      radial-gradient(circle at 88% 80%, rgba(115,0,0,.7), transparent 12%),
+      linear-gradient(180deg, rgba(90,0,0,.55), transparent 26%),
+      repeating-linear-gradient(90deg, transparent 0 46px, rgba(85,0,0,.35) 47px 49px, transparent 50px 118px);
+    filter:blur(.4px); will-change:transform,opacity; }
+  #bloodSplatter.show { opacity:.9; }
   #insanityVignette { position:fixed; inset:0; pointer-events:none; z-index:4; opacity:0;
     background:radial-gradient(ellipse at center, transparent 30%, rgba(26,0,38,.55) 72%, rgba(5,0,10,.97) 100%); }
   #fadeBlack { position:fixed; inset:0; z-index:40; background:#000; opacity:0; pointer-events:none;
@@ -149,6 +165,7 @@
 <div id="vignette"></div>
 <div id="dangerVignette"></div>
 <div id="scareFlash"></div>
+<div id="bloodSplatter"></div>
 <div id="insanityVignette"></div>
 <div id="fadeBlack"><div id="fadeText"></div></div>
 
@@ -193,8 +210,10 @@
     <div class="story">
       Karaçay Hastanesi'nin hasta odasında uyandın. Elektrikler kesilmiş, çıkış kapıları kilitli.
       <b>Ameliyathane, morg ve eczanedeki 3 sigortayı</b> bul, <b>Elektrik Odası'ndaki panele</b> tak,
-      asansörle kaç. Ama dikkat: <b style="color:#ff8f8f">Smily</b> artık burada yaşıyor...
+      asansörle kaç.       Ama dikkat: <b style="color:#ff8f8f">Smily</b> artık burada yaşıyor...
       Fenerin onu yavaşlatır. Eğilip sessiz kalırsan izini kaybeder.
+      Soğuk hava deposunda <b style="color:#ff8f8f">Gözcü (The Rake)</b> sürünür: ona bakarsan donar, gözünü ayırırsan gelir.
+      Hastane artık daha büyük: yoğun bakım, çocuk servisi, radyoloji ve yeni kanatlar... Kayıtları oku, saklanacak yer bul.
     </div>
     <div class="diffRow" id="diffRow">
       <button class="diffBtn" data-diff="kolay">KOLAY<small>Canavar yavaş, pil bol</small></button>
@@ -233,7 +252,20 @@
       <span><b>ESC</b></span><span>Duraklat (ayarlar burada)</span>
       <span><b>PS4 KOLU</b></span><span>Sol çubuk hareket · Sağ çubuk bakış · ✕: E · ◯: koş · □: fener · △: eğil · Options: duraklat</span>
     </div>
-    <div class="warn">⚠ Kulaklıkla oyna. Kalp atışların yaklaşan tehlikeyi haber verir. <b>Isırılınca oyun biter.</b></div>
+    <div class="warn">⚠ 18+ — kanlı jumpscare sahneleri içerir. Kulaklıkla oyna. Kalp atışların yaklaşan tehlikeyi haber verir. <b>Isırılınca oyun biter.</b></div>
+  </div>
+</div>
+
+<!-- Çevrimiçi Lobi -->
+<div id="lobbyMenu" class="overlay hidden">
+  <div class="panel">
+    <div class="gameTitle" style="font-size:54px;">ODA <span class="red">LOBİSİ</span></div>
+    <div class="tagline" id="lobbyCodeText">Kod: —</div>
+    <div id="lobbyList"></div>
+    <button class="bigBtn hidden" id="lobbyStartBtn">OYUNU BAŞLAT</button>
+    <div><button class="diffBtn" id="lobbyReadyBtn" style="margin-top:14px;">HAZIRIM</button></div>
+    <div><button class="diffBtn" id="lobbyLeaveBtn" style="margin-top:10px;">Lobiden Ayrıl</button></div>
+    <div class="warn" id="lobbyHint">Diğer oyuncuları bekliyorsun...</div>
   </div>
 </div>
 
@@ -353,9 +385,11 @@ const FUSE_SPOTS = [                        // 3 sigorta: ameliyathane, morg, ec
 const BATTERY_SPOTS = [
   { tx: 8, tz: 6 }, { tx: 22, tz: 6 }, { tx: 8, tz: 14 },
   { tx: 22, tz: 14 }, { tx: 15, tz: 10 }, { tx: 27, tz: 18 },
+  { tx: 38, tz: 6 }, { tx: 44, tz: 14 }, { tx: 10, tz: 23 }, { tx: 30, tz: 23 }, { tx: 34, tz: 25 },
 ];
 const PILL_SPOTS = [
   { tx: 12, tz: 6 }, { tx: 18, tz: 14 }, { tx: 6, tz: 18 }, { tx: 15, tz: 18 },
+  { tx: 34, tz: 2 }, { tx: 41, tz: 10 }, { tx: 18, tz: 25 },
 ];
 
 // ---------- Ayarlar (menüden) ----------
@@ -392,6 +426,9 @@ const NOTE_DEFS = [
   { tx: 3, tz: 11, y: 0.04, flat: true, title: 'REÇETE NOTU', text: "Kas gevşeticinin dozu üç katına çıkarıldı; etkisi yalnızca titremeyi azaltıyor. Hastaya sakinleştirici verme — uyanıkken gülümsemesi tedavinin kanıtı sayılacak. — Dr. M." },
   { tx: 28, tz: 4, y: 0.04, flat: true, title: 'BAKIM TUTANAĞI', text: "Kapanışta üç sigorta söküldü: biri ameliyathanede, biri morgda, biri eczanede bırakıldı. Panel mühürlü anahtarla kilitlendi; asansör ancak üçü de takılınca çalışır. Elektriği açan, dikkatini de çeker." },
   { tx: 21, tz: 18, y: 0.04, flat: true, title: 'DUVAR YAZISI', text: "ASANSÖR ÇALIŞINCA O DA DUYACAK. KAÇARKEN ARKANA BAKMA; IŞIĞI TUT, TİTREME, GÜLÜMSEME. Yukarıda kimse yok... ama o artık aşağıda da değil." },
+  { tx: 34, tz: 3, y: 1.0, flat: true, title: 'YOĞUN BAKIM GÖZLEM NOTU', text: "Monitör 03:17'de düz çizgi verdi; göğüs hâlâ yükseliyordu. Beyaz perdenin arkasında uzun parmaklı bir silüet kımıldamadan duruyordu, gözümü kırptığım an yatağın kenarına gelmişti. Hemşire notu: Ona bakmayı bırakma, bakarken yaklaşamıyor." },
+  { tx: 6, tz: 25, y: 0.04, flat: true, title: 'MORG GÖREVLİSİNİN SON KAYDI', text: "Soğuk hava deposunun kapısı içten kazındı; parmak izleri her seferinde biraz daha uzun. Bakınca raflar arasında donup kalıyor, sırtımı döndüğümde çekmecelerin önünde beliriyor. Bu gece kapıyı kilitlemiyorum; kilitli kapıya da bakamam. — Son vardiya" },
+  { tx: 41, tz: 2, y: 0.9, flat: false, title: 'DUVARDAKİ ÇOCUK ÇİZİMİ', text: "Çocuk çizimi, boya kalemiyle: “Bakmazsan gelir, bakarsan durur.” Altında aynı elden üç kez tekrarlanmış: GÖZÜNÜ KIRPMA. Çizimdeki uzun parmaklar yatağımın titremesine değil, kimsenin bakmadığı yere uzanıyor." },
 ];
 let keys = {};
 let gameState = 'menu';         // menu | playing | paused | jumpscare | dead | won
@@ -419,6 +456,7 @@ let watcher = null, watcherState = { active: false, lookAtTime: 0, idleTime: 0, 
 let nextAmbientEvent = 22, nextWatcherEvent = 38, silenceTimer = 0, lightSurgeTimer = 0;
 let interactTarget = null;      // {type, obj, text}
 let jumpscareTimer = 0, shakeAmt = 0, jumpscareScreamed = false, jumpscareFaceY = 1.2, jumpLight = null;
+let jumpscareSource = 'smily', jumpscareSecondScream = false, jumpscareFlatlined = false;
 const jumpscareStartPos = new THREE.Vector3();
 let toastTimer = null;
 let isTouch = (window.matchMedia ? (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) : ('ontouchstart' in window));
@@ -3976,13 +4014,14 @@ function posterTexture() {
 
 const PAGE_TEXTS = ['O SENİ İZLİYOR', 'ARKANA BAKMA', 'SES ÇIKARMA', 'KAÇ!!', 'SON SAYFA'];
 // ---------- Hastane kat planı (el tasarımı, labirent değil) ----------
-// Üst sıra odalar (y1-4): Hasta Odası | Koğuş | Ameliyathane | Morg | Elektrik Odası
+// Üst sıra odalar (y1-4): Hasta Odası | Koğuş | Ameliyathane | Morg | Elektrik Odası | Yoğun Bakım | Çocuk Servisi
 // Koridor kuşağı (y6-7)
-// Orta sıra odalar (y9-12): Eczane | Doktor Odası | Hemşire Dinlenme | Arşiv | Banyo
+// Orta sıra odalar (y9-12): Eczane | Doktor Odası | Hemşire Dinlenme | Arşiv | Banyo | Radyoloji | Tıbbi Arşiv
 // Koridor kuşağı (y14-15)
-// Alt sıra odalar (y17-21): Bekleme Salonu | Resepsiyon | Asansör Holü | Laboratuvar
+// Alt sıra odalar (y17-21): Bekleme Salonu | Resepsiyon | Asansör Holü | Laboratuvar | Fizyoterapi | Sterilizasyon
+// Güney koridoru (y23) + ek odalar (y24-27): Soğuk Hava | Personel | Çamaşırhane | Tıbbi Atık | Personel Girişi
 function buildHospitalGrid() {
-  W = 31; H = 23;
+  W = 47; H = 29;
   grid = Array.from({ length: H }, () => Array(W).fill(1));
   const carve = (x1, y1, x2, y2) => { for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) grid[y][x] = 0; };
   const door = (x, y) => { grid[y][x] = 0; };
@@ -3993,7 +4032,7 @@ function buildHospitalGrid() {
   carve(1, 6, 29, 7);
   // orta odalar
   carve(1, 9, 5, 12); carve(7, 9, 11, 12); carve(13, 9, 17, 12); carve(19, 9, 23, 12); carve(25, 9, 29, 12);
-  [3, 9, 21, 27].forEach(x => door(x, 8));            // hemşire odasına üstten geniş giriş yok (14-16 ayrı)
+  [3, 9, 21, 27].forEach(x => door(x, 8));
   door(14, 8); door(15, 8); door(16, 8);
   [3, 9, 21, 27].forEach(x => door(x, 13));
   door(14, 13); door(15, 13); door(16, 13);
@@ -4006,6 +4045,24 @@ function buildHospitalGrid() {
   door(1, 8); door(1, 13); door(29, 8); door(29, 13);
   // koğuş-hasta odası arası iç kapı (alternatif rota)
   door(6, 2);
+  // === DOĞU KANADI (x32-45) ===
+  carve(32, 1, 36, 4); carve(38, 1, 44, 4);
+  door(34, 5); door(41, 5);
+  carve(32, 9, 36, 12); carve(38, 9, 44, 12);
+  door(34, 8); door(41, 8); door(34, 13); door(41, 13);
+  carve(32, 17, 36, 21); carve(38, 17, 44, 21);
+  door(34, 16); door(41, 16);
+  // koridorları doğuya uzat + doğu dikey bağlantı kolonu
+  carve(30, 6, 45, 7); carve(30, 14, 45, 15);
+  carve(45, 5, 45, 16);
+  // ara duvarlardaki kapılar (bölümler arası geçişler)
+  door(30, 2); door(30, 10); door(30, 19);
+  door(37, 2); door(37, 10); door(37, 19);
+  // === GÜNEY EK: koridor y23 + odalar y24-27 ===
+  carve(1, 23, 45, 23);
+  carve(1, 24, 11, 27); carve(13, 24, 23, 27); carve(25, 24, 29, 27); carve(32, 24, 36, 27); carve(38, 24, 44, 27);
+  door(6, 22); door(18, 22); door(27, 22); door(34, 22); door(41, 22);
+  door(12, 25); door(24, 25); door(30, 25); door(37, 25);
 }
 
 // ---------- Sahne kurulumu ----------
@@ -5573,6 +5630,11 @@ function makeGeneratorV4() {
   addSign('ARŞİV', 21, 8, false); addSign('BANYO', 27, 8, false);
   addSign('BEKLEME', 6, 16, false); addSign('RESEPSİYON', 15, 16, false);
   addSign('ASANSÖR', 21, 16, false); addSign('LABORATUVAR', 27, 16, false);
+  addSign('YOĞUN BAKIM', 34, 5, true); addSign('ÇOCUK SERVİSİ', 41, 5, true);
+  addSign('RADYOLOJİ', 34, 8, false); addSign('ARŞİV-2', 41, 8, false);
+  addSign('FİZYOTERAPİ', 34, 16, false); addSign('STERİLİZASYON', 41, 16, false);
+  addSign('SOĞUK HAVA', 6, 22, true); addSign('PERSONEL', 18, 22, true);
+  addSign('ÇAMAŞIRHANE', 27, 22, true); addSign('TIBBİ ATIK', 34, 22, true); addSign('PERSONEL GİRİŞİ', 41, 22, true);
 
   // --- "GÜLÜMSE" posterleri (koridor duvarları) ---
   {
@@ -5608,8 +5670,9 @@ function makeGeneratorV4() {
   // --- Tavan lambaları: koridorlarda aralıklı (biri arızalı) + oda vurgu ışıkları ---
   flickerLights = [];
   const lampTiles = [
-    { tx: 4, tz: 6 }, { tx: 12, tz: 6 }, { tx: 20, tz: 6 }, { tx: 28, tz: 6 },
-    { tx: 6, tz: 14 }, { tx: 14, tz: 14 }, { tx: 22, tz: 14 }, { tx: 28, tz: 14 },
+    { tx: 4, tz: 6 }, { tx: 12, tz: 6 }, { tx: 20, tz: 6 }, { tx: 28, tz: 6 }, { tx: 37, tz: 6 }, { tx: 44, tz: 6 },
+    { tx: 6, tz: 14 }, { tx: 14, tz: 14 }, { tx: 22, tz: 14 }, { tx: 28, tz: 14 }, { tx: 37, tz: 14 }, { tx: 44, tz: 14 },
+    { tx: 12, tz: 23 }, { tx: 28, tz: 23 }, { tx: 40, tz: 23 },
   ];
   lampTiles.forEach((lt, i) => {
     const { x, z } = tileToWorld(lt.tx, lt.tz);
@@ -5667,10 +5730,10 @@ function makeGeneratorV4() {
       m.position.set((x1 + x2) / 2, y, (z1 + z2) / 2);
       m.castShadow = true; scene.add(m);
     }
-    const c6 = tileToWorld(1, 6), c29 = tileToWorld(29, 6);
+    const c6 = tileToWorld(1, 6), c29 = tileToWorld(45, 6);
     pipe(c6.x, c6.z - 0.82, c29.x, c29.z - 0.82, 2.95, 0.07, pipeMat);
     pipe(c6.x, c6.z - 0.68, c29.x, c29.z - 0.68, 2.8, 0.045, pipeMat2);
-    const b1 = tileToWorld(1, 14), b29 = tileToWorld(29, 14);
+    const b1 = tileToWorld(1, 14), b29 = tileToWorld(45, 14);
     pipe(b1.x, b1.z + 0.82, b29.x, b29.z + 0.82, 2.95, 0.07, pipeMat);
     pipe(b1.x, b1.z + 0.68, b29.x, b29.z + 0.68, 2.8, 0.045, pipeMat2);
     const e1 = tileToWorld(27, 1), e2 = tileToWorld(27, 4);
@@ -5695,11 +5758,11 @@ function makeGeneratorV4() {
         }
         runStart = null;
       };
-      for (let tx = 1; tx <= 29; tx++) {
+      for (let tx = 1; tx <= 45; tx++) {
         if (isWallTile(tx, wallY)) { if (runStart === null) runStart = tx; }
         else flush(tx - 1);
       }
-      flush(29);
+      flush(45);
     }
     handrailRow(6, -1); handrailRow(7, 1); handrailRow(14, -1); handrailRow(15, 1);
 
@@ -5880,11 +5943,11 @@ function makeGeneratorV4() {
         bx(len, 0.17, 0.05, matSkirt, scene, (a.x + b.x) / 2, 0.085, zFace);
         runStart = null;
       };
-      for (let tx = 1; tx <= 29; tx++) {
+      for (let tx = 1; tx <= 45; tx++) {
         if (isWallTile(tx, wallY)) { if (runStart === null) runStart = tx; }
         else flush(tx - 1);
       }
-      flush(29);
+      flush(45);
     }
     skirtRow(6, -1); skirtRow(7, 1); skirtRow(14, -1); skirtRow(15, 1);
 
@@ -6132,11 +6195,11 @@ function makeGeneratorV4() {
         }
         mimRunStart = null;
       };
-      for (let tx = 1; tx <= 29; tx++) {
+      for (let tx = 1; tx <= 45; tx++) {
         if (isWallTile(tx, wallY) && !isWallTile(tx, corrY)) { if (mimRunStart === null) mimRunStart = tx; }
         else mimFlushPanelRun(tx - 1);
       }
-      mimFlushPanelRun(29);
+      mimFlushPanelRun(45);
     });
 
     // 2) Tavan: enine kirişler (aralıklarla; kiriş merkezleri lamba karolarına denk gelmez), ızgaralar, sprinklerler, tabela braketleri
@@ -7609,6 +7672,789 @@ function atmoV2MoonWindow(cx, cy, cz, rotY, phase) {
     transparent: true, opacity: 0.4, depthWrite: false, sizeAttenuation: true }));
   dust.name = 'dust'; scene.add(dust); dustObj = dust;
 
+// =====================================================================
+// KANAT DEKORU — doğu + güney ek kanatların yerleşim bloğu
+// Ekleme noktası: buildWorld() içinde mobilya builder'ları (V4) ve
+// mevcut dekor blokları tanımlandıktan SONRA, aynen yapıştırılır.
+// Kendi içinde kapalı bir bloktur: dış kapsama hiçbir isim sızdırmaz.
+// Ön koşullar (yeniden tanımlanmaz): bx · cyl · at · tileToWorld · rand
+//   · scene · THREE · placeObj(g,tx,tz,dx,dz,ry,hx,hz)
+//   · matMetal/matDarkMetal/matWood/matWoodTex/matSheet/matSheetTex/
+//     matCloth/matPlastic/matBag/bottleMats · matV4* listesi
+//   · makeBedV4/makeGurneyV4/makeWheelchairV4/makeOpTableV4/
+//     makeCrashCartV4/makeDeskV4/makeWaitingRowV4/makeSofaV4/
+//     makeShelfV4/makeMorgueDrawersV4/makeGeneratorV4 · makeIV/
+//     makeBarrel/makeSink/makeStall/makeToilet/makePlant/makeCooler/
+//     makeCurtain/makeChair
+//   · monitorTextureV4('vitals'|'static'|'records') ·
+//     posterTextureV4(0|1|2) · signTextureV4(text)
+// Yön kuralı (mevcut builder'larla aynı): ön yüz = +Z, köken = zemin
+//   merkezi. Döndürülmüş objelerde hx/hz dünya eksenlerine göre takas
+//   edilmiştir. Meşgul karoların (pil/hap/not merkezleri ve kapı
+//   karoları) merkezlerine eşya konmadı; koridor merkez hatları açık
+//   bırakıldı, objeler duvar diplerinde. Toplam 61 yerleştirme:
+//   11 oda x 5 + koridorlar x 6.
+// =====================================================================
+{
+  // --- Yerel malzemeler (hazır mat* malzemeleri yeniden tanımlanmaz) ---
+  const kanatMatBagYellow = new THREE.MeshStandardMaterial({ color: 0xc7a02b, roughness: 0.55 });
+  const kanatMatBagRed = new THREE.MeshStandardMaterial({ color: 0x8e2f26, roughness: 0.6 });
+  const kanatMatBagDark = new THREE.MeshStandardMaterial({ color: 0x39423c, roughness: 0.9 });
+  const kanatMatBallRed = new THREE.MeshStandardMaterial({ color: 0x7e3535, roughness: 0.5 });
+  const kanatMatBallBlue = new THREE.MeshStandardMaterial({ color: 0x35586e, roughness: 0.5 });
+  const kanatMatBallGrey = new THREE.MeshStandardMaterial({ color: 0x5a6058, roughness: 0.55 });
+  const kanatMatLocker = new THREE.MeshStandardMaterial({ color: 0x5d6a6e, roughness: 0.55, metalness: 0.35 });
+  const kanatMatLockerDoor = new THREE.MeshStandardMaterial({ color: 0x6b7a7e, roughness: 0.5, metalness: 0.35 });
+  const kanatMatApron = new THREE.MeshStandardMaterial({ color: 0x2e3d4a, roughness: 0.9 });
+  const kanatMatPhysio = new THREE.MeshStandardMaterial({ color: 0x4a4a5e, roughness: 0.85 });
+  const kanatMatTealWrap = new THREE.MeshStandardMaterial({ color: 0x3f6b66, roughness: 0.8 });
+  const kanatMatGlassDark = new THREE.MeshStandardMaterial({ color: 0x11181c, roughness: 0.18, metalness: 0.3 });
+  const kanatMatMRIAccent = new THREE.MeshStandardMaterial({ color: 0x4f6a70, roughness: 0.5, metalness: 0.3 });
+  const kanatMatTeddy = new THREE.MeshStandardMaterial({ color: 0x7a5a38, roughness: 1 });
+  const kanatMatTeddyLight = new THREE.MeshStandardMaterial({ color: 0xcbab7d, roughness: 1 });
+  const kanatMatGasGreen = new THREE.MeshStandardMaterial({ color: 0x2e6b34, roughness: 0.45, metalness: 0.5 });
+  const kanatMatLightPanel = new THREE.MeshBasicMaterial({ color: 0xdfeeea });
+  const kanatMatFilm = new THREE.MeshBasicMaterial({ color: 0x10161c });
+  const kanatMatFilmLight = new THREE.MeshBasicMaterial({ color: 0xaebfc2 });
+  const kanatMatDisplayGreen = new THREE.MeshBasicMaterial({ color: 0x86c98a });
+  const kanatMatDisplayOrange = new THREE.MeshBasicMaterial({ color: 0xd8a83a });
+  const kanatMatLedGreen = new THREE.MeshBasicMaterial({ color: 0x7dff9a });
+
+  // Küre yardımcı (top, göz, tekerlek göbeği...)
+  function kanatBall(parent, x, y, z, r, mat) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat);
+    m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
+  }
+  // Çerçeveli kâğıt etiket (ön yüz +Z)
+  function kanatTag(parent, x, y, z, w, h) {
+    const g = new THREE.Group();
+    g.position.set(x, y, z); parent.add(g);
+    bx(w, h, 0.012, matV4Paper, g, 0, 0, 0);
+    bx(w, 0.012, 0.014, matMetal, g, 0, h / 2, 0);
+    bx(w, 0.012, 0.014, matMetal, g, 0, -h / 2, 0);
+    bx(w * 0.72, Math.max(0.008, h * 0.14), 0.014, matV4Rubber, g, -w * 0.05, h * 0.16, 0.001);
+    bx(w * 0.5, Math.max(0.008, h * 0.14), 0.014, matV4Rubber, g, -w * 0.1, -h * 0.18, 0.001);
+    return g;
+  }
+
+  // --- Yerel builder'lar (hepsi kanat* önekli, ön yüz +Z) ---
+  // ICU hasta monitörü: tekerlekli direk + vitals ekranlı kafa (yatak başı yanı)
+  function kanatMakeICUMonitor() {
+    const g = new THREE.Group();
+    cyl(0.26, 0.045, matDarkMetal, g, 0, 0.035, 0);
+    [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]].forEach(([x, z]) => {
+      const w = kanatBall(g, x, 0.045, z, 0.045, matV4Rubber); w.scale.y = 0.75;
+    });
+    cyl(0.028, 1.35, matMetal, g, 0, 0.72, 0);
+    cyl(0.042, 0.14, matDarkMetal, g, 0, 1.08, 0);
+    const head = new THREE.Group();
+    head.position.set(0, 1.62, 0.02); head.rotation.x = -0.1; g.add(head);
+    bx(0.62, 0.44, 0.07, matDarkMetal, head, 0, 0, 0);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.36),
+      new THREE.MeshBasicMaterial({ map: monitorTextureV4('vitals') }));
+    scr.position.z = 0.037; head.add(scr);
+    [[-0.28, 0.19], [0.28, 0.19], [-0.28, -0.19], [0.28, -0.19]].forEach(([x, y]) =>
+      cyl(0.011, 0.015, matMetal, head, x, y, 0.04, Math.PI / 2));
+    bx(0.62, 0.13, 0.1, matPlastic, g, 0, 1.33, 0.01);
+    [bottleMats[2], matMetal, bottleMats[0]].forEach((m, i) =>
+      cyl(0.02, 0.025, m, g, -0.16 + i * 0.16, 1.33, 0.065, Math.PI / 2));
+    bx(0.5, 0.03, 0.28, matMetal, g, 0, 1.19, 0.1);                        // alt tepsi
+    bx(0.18, 0.07, 0.14, bottleMats[1], g, -0.12, 1.24, 0.12, 0.2);       // sensör kutusu
+    cyl(0.035, 0.09, bottleMats[3], g, 0.14, 1.25, 0.08);                 // ölçüm şişesi
+    const cable = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.012, 6, 18), matV4Rubber);
+    cable.position.set(0.36, 1.32, 0); cable.rotation.y = Math.PI / 2; cable.castShadow = true; g.add(cable);
+    cyl(0.008, 0.85, matV4Rubber, g, 0.05, 0.85, 0.05);                   // direk boyunca kablo
+    return g;
+  }
+  // Çocuk yatağı oyuncağı: oturan peluş ayı (yatak üstü, y yerleştirmede yükseltilir)
+  function kanatMakeBedToy() {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.1, 6, 12), kanatMatTeddy);
+    body.position.y = 0.155; body.scale.set(1, 1, 0.85); body.castShadow = true; g.add(body);
+    const belly = kanatBall(g, 0, 0.16, 0.062, 0.062, kanatMatTeddyLight);
+    belly.scale.set(1, 1.25, 0.55);
+    kanatBall(g, 0, 0.34, 0, 0.085, kanatMatTeddy);
+    kanatBall(g, -0.062, 0.41, 0, 0.032, kanatMatTeddy);
+    kanatBall(g, 0.062, 0.41, 0, 0.032, kanatMatTeddy);
+    const snout = kanatBall(g, 0, 0.315, 0.07, 0.042, kanatMatTeddyLight);
+    snout.scale.set(1.15, 0.75, 0.85);
+    kanatBall(g, 0, 0.338, 0.108, 0.012, matV4Rubber);
+    kanatBall(g, -0.032, 0.365, 0.072, 0.01, matV4Rubber);
+    kanatBall(g, 0.032, 0.365, 0.072, 0.01, matV4Rubber);
+    [-1, 1].forEach(s => {
+      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.08, 4, 8), kanatMatTeddy);
+      arm.position.set(s * 0.105, 0.18, 0.02); arm.rotation.z = s * -0.7; arm.rotation.x = -0.3;
+      arm.castShadow = true; g.add(arm);
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.08, 4, 8), kanatMatTeddy);
+      leg.position.set(s * 0.055, 0.045, 0.085); leg.rotation.x = 1.25; leg.castShadow = true; g.add(leg);
+    });
+    return g;
+  }
+  // Çocuk oyuncak köşesi: halı + büyük ayı + toplar + küpler + halka dizisi + kitap
+  function kanatMakeToyCorner() {
+    const g = new THREE.Group();
+    cyl(0.58, 0.02, matCloth, g, 0, 0.011, 0);
+    const ted = kanatMakeBedToy();
+    ted.scale.setScalar(1.3); ted.position.set(-0.28, 0.02, 0.02); ted.rotation.y = 0.55; g.add(ted);
+    kanatBall(g, 0.32, 0.14, -0.18, 0.14, bottleMats[0]);
+    kanatBall(g, 0.12, 0.1, 0.32, 0.1, bottleMats[3]);
+    bx(0.11, 0.11, 0.11, bottleMats[1], g, 0.05, 0.075, 0.3, 0.3);
+    bx(0.11, 0.11, 0.11, bottleMats[2], g, 0.17, 0.075, 0.36, -0.2);
+    bx(0.11, 0.11, 0.11, bottleMats[4], g, 0.11, 0.185, 0.33, 0.7);
+    [[0.13, 0.06], [0.105, 0.13], [0.08, 0.2]].forEach(([r, y], i) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.028, 8, 20), bottleMats[(i + 1) % bottleMats.length]);
+      ring.rotation.x = Math.PI / 2; ring.position.set(0.36, y, 0.24); ring.castShadow = true; g.add(ring);
+    });
+    cyl(0.018, 0.26, matWood, g, 0.36, 0.13, 0.24);
+    const pgL = bx(0.18, 0.015, 0.24, matV4Paper, g, -0.22, 0.04, 0.38, 0.4); pgL.rotation.z = 0.12;
+    const pgR = bx(0.18, 0.015, 0.24, matV4Paper, g, -0.05, 0.04, 0.34, 0.4); pgR.rotation.z = -0.12;
+    return g;
+  }
+  // MRI cihazı: torus gövde + iç tünel + kayar masa (+Z'ye uzanır), köken ayak izi merkezi
+  function kanatMakeMRI() {
+    const g = new THREE.Group();
+    const tunnelMat = new THREE.MeshStandardMaterial({ color: 0x23282c, roughness: 0.95, side: THREE.BackSide });
+    bx(1.85, 0.24, 1.65, matDarkMetal, g, 0, 0.12, -0.85);                 // taban
+    [-0.83, 0.83].forEach(x => bx(0.3, 1.5, 1.35, matSheet, g, x, 0.95, -0.85)); // yan gövdeler
+    const gantry = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.27, 14, 32), matSheet);
+    gantry.position.set(0, 1.18, -0.85); gantry.castShadow = true; gantry.receiveShadow = true; g.add(gantry);
+    const tunnel = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.53, 1.45, 24, 1, true), tunnelMat);
+    tunnel.rotation.x = Math.PI / 2; tunnel.position.set(0, 1.18, -0.85); g.add(tunnel);
+    [-0.52, -1.18].forEach(z => {
+      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.045, 8, 32), kanatMatMRIAccent);
+      trim.position.set(0, 1.18, z); trim.castShadow = true; g.add(trim);
+    });
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.53, 0.04, 8, 28), matDarkMetal);
+    rim.position.set(0, 1.18, -0.54); rim.castShadow = true; g.add(rim);
+    bx(1.15, 0.26, 1.25, matSheet, g, 0, 2.16, -0.9);                     // üst gövde
+    bx(0.9, 0.07, 0.03, bottleMats[0], g, 0, 2.16, -0.26);                // uyarı şeridi
+    bx(0.24, 0.44, 0.05, matDarkMetal, g, 0.83, 1.32, -0.14);             // sağ kontrol paneli
+    bx(0.16, 0.1, 0.015, kanatMatDisplayGreen, g, 0.83, 1.42, -0.11);
+    [bottleMats[2], matMetal, bottleMats[0]].forEach((m, i) =>
+      cyl(0.016, 0.025, m, g, 0.76 + i * 0.07, 1.26, -0.11, Math.PI / 2));
+    bx(0.5, 0.65, 0.9, matDarkMetal, g, 0, 0.45, 0.35);                   // masa kolonu
+    [-0.28, 0.28].forEach(x => cyl(0.025, 1.9, matMetal, g, x, 0.94, 0.4, Math.PI / 2)); // raylar
+    bx(0.72, 0.09, 2.1, matSheet, g, 0, 1.02, 0.55);                      // kayar masa
+    bx(0.62, 0.06, 1.7, matV4Pad, g, 0, 1.09, 0.7);                       // masa pedi
+    bx(0.4, 0.07, 0.3, matV4Pad, g, 0, 1.13, 1.35);                       // baş minderi
+    bx(0.64, 0.02, 0.08, matV4Rubber, g, 0, 1.13, 0.95);                  // sabitleme kayışı
+    return g;
+  }
+  // Radyoloji ışık panosu: film dolu aydınlık panel + alt dolaplar
+  function kanatMakeLightbox() {
+    const g = new THREE.Group();
+    bx(1.9, 2.05, 0.32, matSheet, g, 0, 1.05, -0.05);
+    bx(1.9, 0.18, 0.36, matDarkMetal, g, 0, 2.12, -0.05);
+    bx(1.65, 1.35, 0.04, kanatMatLightPanel, g, 0, 1.35, 0.13);
+    [[-0.42, 1.58], [0.42, 1.58], [-0.42, 1.05], [0.42, 1.05]].forEach(([x, y]) => {
+      bx(0.62, 0.44, 0.015, kanatMatFilm, g, x, y, 0.16);
+      bx(0.34, 0.2, 0.008, kanatMatFilmLight, g, x, y + 0.03, 0.17);
+      bx(0.05, 0.3, 0.008, kanatMatFilmLight, g, x - 0.15, y - 0.02, 0.17);
+    });
+    [-0.45, 0.45].forEach(x => bx(0.8, 0.55, 0.03, matSheet, g, x, 0.42, 0.12));
+    cyl(0.015, 0.22, matDarkMetal, g, -0.08, 0.42, 0.16);
+    cyl(0.015, 0.22, matDarkMetal, g, 0.08, 0.42, 0.16);
+    cyl(0.04, 0.03, matDarkMetal, g, 0.78, 0.95, 0.16, Math.PI / 2);
+    return g;
+  }
+  // Kurşun önlük askısı: çerçeve + asılı önlük + yan kanca
+  function kanatMakeApronStand() {
+    const g = new THREE.Group();
+    [-0.28, 0.28].forEach(x => {
+      bx(0.07, 0.05, 0.55, matDarkMetal, g, x, 0.05, -0.05);
+      cyl(0.025, 1.75, matMetal, g, x, 0.92, -0.18);
+      kanatBall(g, x, 0.045, 0.2, 0.045, matV4Rubber).scale.y = 0.75;
+      kanatBall(g, x, 0.045, -0.3, 0.045, matV4Rubber).scale.y = 0.75;
+    });
+    cyl(0.025, 0.64, matMetal, g, 0, 1.8, -0.18, 0, Math.PI / 2);
+    cyl(0.018, 0.56, matMetal, g, 0, 0.35, -0.18, 0, Math.PI / 2);
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.015, 6, 14, Math.PI), matDarkMetal);
+    strap.position.set(0, 1.72, -0.02); strap.castShadow = true; g.add(strap);
+    const apron = bx(0.52, 1.05, 0.05, kanatMatApron, g, 0, 1.12, -0.02);
+    apron.rotation.x = 0.04;
+    bx(0.44, 0.9, 0.015, matCloth, g, 0, 1.1, 0.015);                     // astar
+    bx(0.3, 0.12, 0.04, kanatMatApron, g, 0, 1.58, 0.02);                 // tiroid yakalığı
+    bx(0.3, 0.18, 0.02, matDarkMetal, g, 0.05, 0.78, 0.02);               // cep
+    const side = bx(0.4, 0.9, 0.04, bottleMats[1], g, -0.4, 1.08, -0.05, 0.5);
+    side.rotation.z = 0.05;
+    cyl(0.015, 0.3, matMetal, g, -0.36, 1.62, -0.12, 0, Math.PI / 2 - 0.5);
+    return g;
+  }
+  // Arşiv koli yığını: palet + bantlı koliler + açık üst koli (kâğıt taşmış)
+  function kanatMakeFileBoxStack() {
+    const g = new THREE.Group();
+    [-0.2, 0, 0.2].forEach(z => bx(1.0, 0.05, 0.12, matWoodTex, g, 0, 0.05, z));
+    bx(0.9, 0.4, 0.62, matV4Cardboard, g, 0, 0.28, 0, 0.04);
+    bx(0.92, 0.05, 0.64, matV4Cardboard, g, 0, 0.505, 0, 0.04);
+    bx(0.12, 0.055, 0.64, matSheet, g, -0.15, 0.51, 0, 0.04);
+    kanatTag(g, 0, 0.28, 0.32, 0.3, 0.09);
+    bx(0.88, 0.38, 0.6, matV4Cardboard, g, 0.04, 0.72, 0, -0.12);
+    bx(0.9, 0.05, 0.62, matV4Cardboard, g, 0.04, 0.935, 0, -0.12);
+    kanatTag(g, 0.04, 0.72, 0.315, 0.28, 0.09);
+    const top = new THREE.Group();
+    top.position.set(-0.03, 0.96, 0); top.rotation.y = 0.2; g.add(top);
+    bx(0.8, 0.06, 0.55, matV4Cardboard, top, 0, 0.03, 0);
+    bx(0.8, 0.3, 0.03, matV4Cardboard, top, 0, 0.18, 0.26);
+    bx(0.8, 0.3, 0.03, matV4Cardboard, top, 0, 0.18, -0.26);
+    bx(0.03, 0.3, 0.55, matV4Cardboard, top, -0.385, 0.18, 0);
+    bx(0.03, 0.3, 0.55, matV4Cardboard, top, 0.385, 0.18, 0);
+    [-0.18, 0.02, 0.2].forEach((x, i) => {
+      const p = bx(0.3, 0.34, 0.015, matV4Paper, top, x, 0.26, rand(-0.08, 0.08), rand(-0.2, 0.2));
+      p.rotation.x = -0.25 + i * 0.18;
+    });
+    const folder = bx(0.34, 0.44, 0.05, bottleMats[1], g, 0.58, 0.24, 0.18, 0.3);
+    folder.rotation.z = 0.28;
+    return g;
+  }
+  // Fizyoterapi paralel barları (boyuna eksen Z)
+  function kanatMakeParallelBars() {
+    const g = new THREE.Group();
+    [-0.31, 0.31].forEach(x => {
+      cyl(0.028, 3.4, matMetal, g, x, 1.02, 0, Math.PI / 2);
+      bx(0.09, 0.06, 3.55, matDarkMetal, g, x, 0.05, 0);
+      [-1.55, -0.5, 0.55, 1.55].forEach(z => cyl(0.022, 1.0, matMetal, g, x, 0.52, z));
+      [-1.7, 1.7].forEach(z => kanatBall(g, x, 1.02, z, 0.038, matV4Rubber));
+    });
+    [-1.68, 1.68].forEach(z => bx(0.85, 0.05, 0.12, matDarkMetal, g, 0, 0.025, z));
+    [-0.55, 0.55].forEach(z => cyl(0.014, 0.62, matMetal, g, 0, 0.45, z, 0, Math.PI / 2));
+    return g;
+  }
+  // Büyük egzersiz topları: alçak sehpa + üç büyük top + yerde bir top + pompa hortumu
+  function kanatMakeExerciseBalls() {
+    const g = new THREE.Group();
+    bx(1.5, 0.07, 0.85, matDarkMetal, g, 0, 0.1, 0);
+    [[-0.68, -0.36], [0.68, -0.36], [-0.68, 0.36], [0.68, 0.36]].forEach(([x, z]) =>
+      cyl(0.025, 0.1, matDarkMetal, g, x, 0.05, z));
+    kanatBall(g, -0.42, 0.46, -0.08, 0.38, kanatMatBallRed);
+    kanatBall(g, 0.28, 0.41, 0.18, 0.31, kanatMatBallBlue);
+    kanatBall(g, 0.6, 0.35, -0.22, 0.26, kanatMatBallGrey);
+    kanatBall(g, -0.62, 0.29, 0.35, 0.29, kanatMatBallRed);
+    const hose = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.018, 6, 20), matV4Rubber);
+    hose.rotation.x = Math.PI / 2; hose.position.set(0.3, 0.03, 0.5); hose.castShadow = true; g.add(hose);
+    cyl(0.015, 0.14, matMetal, g, 0.48, 0.08, 0.42, 0.6, -0.4);
+    return g;
+  }
+  // Fizyoterapi minderi: açık mat + uçta rulo
+  function kanatMakePhysioMat() {
+    const g = new THREE.Group();
+    bx(2.0, 0.045, 0.7, kanatMatPhysio, g, 0, 0.035, 0);
+    [-0.45, 0.25, 0.85].forEach(x => bx(0.03, 0.012, 0.66, matV4Rubber, g, x, 0.062, 0));
+    cyl(0.095, 0.7, kanatMatPhysio, g, -1.0, 0.095, 0, Math.PI / 2);
+    cyl(0.06, 0.02, matCloth, g, -1.0, 0.095, 0.36, Math.PI / 2);
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.015, 6, 18), matV4Rubber);
+    strap.position.set(-1.0, 0.095, 0.12); strap.castShadow = true; g.add(strap);
+    return g;
+  }
+  // Dambıl sehması: iki katlı, renkli ağırlık plakalı dambıllar
+  function kanatMakeDumbbellRack() {
+    const g = new THREE.Group();
+    [-0.82, 0.82].forEach(x => {
+      bx(0.07, 0.72, 0.42, matDarkMetal, g, x, 0.36, 0);
+      bx(0.1, 0.05, 0.55, matDarkMetal, g, x, 0.025, 0);
+    });
+    bx(1.7, 0.55, 0.04, matDarkMetal, g, 0, 0.42, -0.2);
+    [[0.3, 0.075, 5], [0.66, 0.055, 4]].forEach(([y, r, n], tier) => {
+      bx(1.7, 0.05, 0.4, matMetal, g, 0, y, 0);
+      for (let i = 0; i < n; i++) {
+        const x = n === 5 ? -0.64 + i * 0.32 : -0.48 + i * 0.32;
+        const dy = y + 0.03 + r;
+        cyl(0.018, 0.32, matDarkMetal, g, x, dy, 0, Math.PI / 2);
+        const pm = (i + tier) % 2 ? matV4Rubber : bottleMats[(i + tier) % bottleMats.length];
+        cyl(r, 0.045, pm, g, x, dy, -0.12, Math.PI / 2);
+        cyl(r, 0.045, pm, g, x, dy, 0.12, Math.PI / 2);
+      }
+    });
+    return g;
+  }
+  // Otoklav: dolap gövde + silindirik kazan + kapak çarkı + kontrol paneli
+  function kanatMakeAutoclave() {
+    const g = new THREE.Group();
+    bx(1.7, 0.85, 1.1, matSheet, g, 0, 0.48, -0.1);
+    bx(1.74, 0.06, 1.14, matDarkMetal, g, 0, 0.93, -0.1);
+    [[-0.75, -0.5], [0.75, -0.5], [-0.75, 0.3], [0.75, 0.3]].forEach(([x, z]) =>
+      cyl(0.035, 0.09, matDarkMetal, g, x, 0.045, z));
+    const chamber = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.9, 20), matMetal);
+    chamber.rotation.x = Math.PI / 2; chamber.position.set(0, 1.25, 0);
+    chamber.castShadow = true; chamber.receiveShadow = true; g.add(chamber);
+    cyl(0.47, 0.07, matMetal, g, 0, 1.25, 0.5, Math.PI / 2);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.03, 8, 24), matDarkMetal);
+    rim.position.set(0, 1.25, 0.54); rim.castShadow = true; g.add(rim);
+    const wheel = new THREE.Group();
+    wheel.position.set(0, 1.25, 0.62); g.add(wheel);
+    const wring = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.028, 8, 24), matDarkMetal);
+    wring.castShadow = true; wheel.add(wring);
+    [0, Math.PI / 3, -Math.PI / 3].forEach(a => cyl(0.016, 0.44, matDarkMetal, wheel, 0, 0, 0, 0, a));
+    cyl(0.06, 0.1, matMetal, wheel, 0, 0, -0.02, Math.PI / 2);
+    cyl(0.035, 0.6, matMetal, g, -0.65, 1.2, -0.3);
+    cyl(0.035, 0.3, matMetal, g, -0.53, 1.45, -0.3, 0, Math.PI / 2);
+    cyl(0.05, 0.95, matMetal, g, 0.62, 1.37, -0.35);
+    cyl(0.075, 0.04, matDarkMetal, g, 0.62, 1.86, -0.35);
+    bx(0.55, 0.4, 0.04, matDarkMetal, g, 0.42, 0.62, 0.47);
+    bx(0.3, 0.12, 0.015, kanatMatDisplayGreen, g, 0.42, 0.7, 0.495);
+    [bottleMats[2], matMetal, bottleMats[0]].forEach((m, i) =>
+      cyl(0.016, 0.025, m, g, 0.3 + i * 0.12, 0.52, 0.5, Math.PI / 2));
+    kanatTag(g, -0.42, 0.62, 0.465, 0.26, 0.08);
+    return g;
+  }
+  // Steril paket yığını: palet üstünde teal sarılı paketler + yanda eğik paket
+  function kanatMakeSterilePacks() {
+    const g = new THREE.Group();
+    [-0.25, 0, 0.25].forEach(z => bx(1.15, 0.05, 0.14, matWoodTex, g, 0, 0.04, z));
+    bx(1.0, 0.24, 0.68, kanatMatTealWrap, g, 0, 0.19, 0, 0.03);
+    kanatTag(g, -0.1, 0.19, 0.355, 0.3, 0.08);
+    bx(0.95, 0.24, 0.64, kanatMatTealWrap, g, 0.03, 0.43, 0, -0.08);
+    kanatTag(g, 0.03, 0.43, 0.335, 0.28, 0.08);
+    bx(0.46, 0.2, 0.6, matSheet, g, -0.26, 0.65, 0, 0.1);
+    bx(0.46, 0.2, 0.6, kanatMatTealWrap, g, 0.24, 0.65, 0, -0.06);
+    const lean = bx(0.5, 0.36, 0.16, kanatMatTealWrap, g, 0.6, 0.16, 0.3, 0.4);
+    lean.rotation.z = 0.3;
+    return g;
+  }
+  // Alet arabası: iki raflı tekerlekli sehpa, üstte tepsi + sarılı paket + legen
+  function kanatMakeInstrumentTrolley() {
+    const g = new THREE.Group();
+    [[-0.45, -0.28], [0.45, -0.28], [-0.45, 0.28], [0.45, 0.28]].forEach(([x, z]) => {
+      cyl(0.02, 0.85, matMetal, g, x, 0.47, z);
+      const w = kanatBall(g, x, 0.05, z, 0.05, matV4Rubber); w.scale.y = 0.8;
+    });
+    [0.88, 0.45].forEach(y => {
+      bx(1.0, 0.04, 0.65, matMetal, g, 0, y, 0);
+      bx(1.0, 0.05, 0.02, matMetal, g, 0, y + 0.03, 0.325);
+      bx(1.0, 0.05, 0.02, matMetal, g, 0, y + 0.03, -0.325);
+    });
+    cyl(0.018, 0.56, matMetal, g, -0.58, 1.02, 0, Math.PI / 2);
+    cyl(0.014, 0.16, matMetal, g, -0.5, 0.95, -0.28, 0, Math.PI / 2);
+    cyl(0.014, 0.16, matMetal, g, -0.5, 0.95, 0.28, 0, Math.PI / 2);
+    bx(0.35, 0.09, 0.25, kanatMatTealWrap, g, -0.25, 0.945, -0.12, 0.2);
+    bx(0.42, 0.025, 0.3, matMetal, g, 0.05, 0.915, 0.1, -0.1);
+    [0.16, 0.22, 0.18].forEach((len, i) =>
+      cyl(0.008, len, matDarkMetal, g, 0.05, 0.935, 0.03 + i * 0.07, 0, Math.PI / 2));
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.05, 16), matMetal);
+    bowl.position.set(0.32, 0.925, -0.15); bowl.castShadow = true; g.add(bowl);
+    cyl(0.04, 0.14, bottleMats[1], g, -0.38, 0.97, 0.18);
+    bx(0.55, 0.14, 0.4, kanatMatTealWrap, g, -0.1, 0.545, 0, 0.12);
+    bx(0.45, 0.12, 0.35, matSheet, g, 0.08, 0.675, 0, -0.15);
+    cyl(0.07, 0.18, bottleMats[3], g, 0.35, 0.56, -0.1);
+    return g;
+  }
+  // Soğuk hava asılı torba rafı: ray + fermuarlı koyu ceset torbaları
+  function kanatMakeHangingBags() {
+    const g = new THREE.Group();
+    [-0.85, 0.85].forEach(x => {
+      cyl(0.028, 2.2, matMetal, g, x, 1.1, -0.1);
+      bx(0.08, 0.06, 0.75, matDarkMetal, g, x, 0.03, 0);
+    });
+    cyl(0.028, 1.8, matMetal, g, 0, 2.12, -0.1, 0, Math.PI / 2);
+    cyl(0.02, 1.7, matMetal, g, 0, 0.5, -0.28, 0, Math.PI / 2);
+    [[-0.55, kanatMatBagDark, 0], [0.05, matBag, 0.04], [0.6, kanatMatBagDark, -0.03]].forEach(([x, mat, tilt]) => {
+      const bag = new THREE.Mesh(new THREE.CapsuleGeometry(0.23, 1.05, 6, 14), mat);
+      bag.scale.set(1.05, 1, 0.45); bag.position.set(x, 1.02, 0); bag.rotation.z = tilt;
+      bag.castShadow = true; bag.receiveShadow = true; g.add(bag);
+      bx(0.035, 1.25, 0.015, matV4Rubber, g, x, 1.02, 0.115);
+      cyl(0.01, 0.3, matDarkMetal, g, x, 1.95, -0.05);
+      const loop = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 6, 14), matDarkMetal);
+      loop.position.set(x, 1.82, -0.05); loop.castShadow = true; g.add(loop);
+      kanatTag(g, x, 0.52, 0.12, 0.2, 0.07);
+    });
+    return g;
+  }
+  // Personel dolapları: 4 kapaklı locker sırası, biri aralık (içinde kaban görünür)
+  function kanatMakeLockers() {
+    const g = new THREE.Group();
+    bx(2.4, 1.95, 0.42, kanatMatLocker, g, 0, 1.02, -0.02);
+    bx(2.48, 0.08, 0.48, matDarkMetal, g, 0, 2.02, -0.02);
+    bx(2.44, 0.12, 0.46, matDarkMetal, g, 0, 0.06, -0.02);
+    [-0.9, -0.3, 0.3, 0.9].forEach((x, i) => {
+      if (i === 1) {
+        bx(0.5, 1.6, 0.02, matV4Rubber, g, x, 1.02, 0.1);
+        bx(0.34, 0.85, 0.06, matCloth, g, x, 1.08, 0.13);
+        const pivot = new THREE.Group();
+        pivot.position.set(x - 0.26, 0, 0.22); pivot.rotation.y = -0.65; g.add(pivot);
+        bx(0.52, 1.62, 0.035, kanatMatLockerDoor, pivot, 0.26, 1.02, 0);
+        [1.72, 1.66, 1.6].forEach(y => bx(0.36, 0.025, 0.012, matV4Rubber, pivot, 0.26, y, 0.025));
+        cyl(0.012, 0.18, matMetal, pivot, 0.46, 1.02, 0.04);
+        kanatTag(pivot, 0.26, 1.45, 0.025, 0.16, 0.06);
+        return;
+      }
+      bx(0.52, 1.62, 0.035, kanatMatLockerDoor, g, x, 1.02, 0.22);
+      bx(0.42, 1.45, 0.012, kanatMatLocker, g, x, 1.02, 0.24);
+      [1.72, 1.66, 1.6].forEach(y => bx(0.36, 0.025, 0.012, matV4Rubber, g, x, y, 0.25));
+      cyl(0.012, 0.18, matMetal, g, x + 0.19, 1.02, 0.26);
+      kanatTag(g, x, 1.45, 0.25, 0.16, 0.06);
+    });
+    return g;
+  }
+  // Sehpa: dergili, kupalı, evraklı alçak masa
+  function kanatMakeCoffeeTable() {
+    const g = new THREE.Group();
+    bx(1.3, 0.05, 0.65, matWoodTex, g, 0, 0.44, 0);
+    bx(1.3, 0.04, 0.03, matWood, g, 0, 0.42, 0.33);
+    [[-0.58, -0.26], [0.58, -0.26], [-0.58, 0.26], [0.58, 0.26]].forEach(([x, z]) =>
+      cyl(0.025, 0.42, matWood, g, x, 0.21, z));
+    bx(1.15, 0.03, 0.5, matWood, g, 0, 0.14, 0);
+    bx(0.4, 0.03, 0.3, bottleMats[3], g, -0.2, 0.175, 0, 0.25);
+    bx(0.38, 0.025, 0.28, bottleMats[1], g, -0.18, 0.2, 0.02, -0.15);
+    bx(0.4, 0.012, 0.3, matV4Paper, g, -0.25, 0.473, 0.05, 0.3);
+    bx(0.28, 0.04, 0.2, bottleMats[4], g, 0.18, 0.485, 0.14, -0.4);
+    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.09, 12), matSheet);
+    mug.position.set(0.35, 0.51, -0.1); mug.castShadow = true; g.add(mug);
+    cyl(0.035, 0.008, new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.4 }), g, 0.35, 0.555, -0.1);
+    return g;
+  }
+  // Çamaşır/kurutma makinesi: yuvarlak kapaklı (dryer=true ise kurutma varyantı)
+  function kanatMakeWasher(dryer) {
+    const g = new THREE.Group();
+    const bodyMat = dryer ? matPlastic : matSheet;
+    const dispMat = dryer ? kanatMatDisplayOrange : kanatMatDisplayGreen;
+    bx(0.92, 1.05, 0.72, bodyMat, g, 0, 0.58, 0);
+    bx(0.96, 0.06, 0.76, matDarkMetal, g, 0, 1.13, 0);
+    [[-0.38, -0.28], [0.38, -0.28], [-0.38, 0.28], [0.38, 0.28]].forEach(([x, z]) =>
+      cyl(0.03, 0.09, matDarkMetal, g, x, 0.045, z));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.045, 10, 28), matDarkMetal);
+    ring.position.set(0, 0.58, 0.37); ring.castShadow = true; g.add(ring);
+    cyl(0.23, 0.03, kanatMatGlassDark, g, 0, 0.58, 0.36, Math.PI / 2);
+    const drum = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.02, 8, 24), matMetal);
+    drum.position.set(0, 0.58, 0.385); g.add(drum);
+    const lump = kanatBall(g, 0, 0.48, 0.375, 0.15, matSheet);
+    lump.scale.set(1.2, 0.75, 0.28);
+    bx(0.07, 0.16, 0.05, matDarkMetal, g, -0.3, 0.58, 0.38);
+    bx(0.18, 0.05, 0.03, matDarkMetal, g, 0.24, 0.8, 0.37);
+    bx(0.84, 0.16, 0.03, matDarkMetal, g, 0, 0.98, 0.37);
+    cyl(0.045, 0.04, matMetal, g, -0.28, 0.98, 0.4, Math.PI / 2);
+    bx(0.22, 0.07, 0.015, dispMat, g, 0.05, 0.98, 0.39);
+    [bottleMats[2], matMetal, bottleMats[0]].forEach((m, i) =>
+      cyl(0.015, 0.025, m, g, 0.28 + i * 0.07, 0.98, 0.395, Math.PI / 2));
+    bx(0.3, 0.12, 0.02, bodyMat, g, -0.26, 0.84, 0.37);
+    const hose = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.02, 6, 18), matV4Rubber);
+    hose.position.set(0.49, 0.7, 0); hose.rotation.y = Math.PI / 2; hose.castShadow = true; g.add(hose);
+    if (!dryer) {
+      cyl(0.045, 0.18, bottleMats[1], g, 0.25, 1.25, -0.1);
+      bx(0.34, 0.07, 0.26, matV4Blanket, g, -0.2, 1.195, -0.08, 0.15);
+    } else {
+      bx(0.4, 0.09, 0.3, matSheet, g, -0.15, 1.205, 0, -0.1);
+      cyl(0.04, 0.16, bottleMats[3], g, 0.3, 1.24, 0.1);
+    }
+    return g;
+  }
+  // Çamaşır arabası: torbalı sepet + taşan çarşaflar
+  function kanatMakeLaundryCartWide() {
+    const g = new THREE.Group();
+    bx(1.15, 0.75, 0.6, matBag, g, 0, 0.55, 0);
+    bx(1.19, 0.06, 0.04, matDarkMetal, g, 0, 0.95, 0.3);
+    bx(1.19, 0.06, 0.04, matDarkMetal, g, 0, 0.95, -0.3);
+    bx(0.04, 0.06, 0.64, matDarkMetal, g, -0.575, 0.95, 0);
+    bx(0.04, 0.06, 0.64, matDarkMetal, g, 0.575, 0.95, 0);
+    [[-0.28, matSheet], [0.25, matV4Blanket]].forEach(([x, mat]) => {
+      const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.5, 6, 12), mat);
+      b.rotation.z = Math.PI / 2; b.rotation.y = rand(-0.25, 0.25);
+      b.position.set(x, 1.0, rand(-0.08, 0.08)); b.castShadow = true; g.add(b);
+    });
+    const drape = bx(0.5, 0.42, 0.025, matSheet, g, 0.05, 0.72, 0.32);
+    drape.rotation.x = 0.08;
+    [[-0.5, -0.24], [0.5, -0.24], [-0.5, 0.24], [0.5, 0.24]].forEach(([x, z]) => {
+      cyl(0.02, 0.2, matMetal, g, x, 0.14, z);
+      const w = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.028, 8, 14), matDarkMetal);
+      w.position.set(x, 0.07, z); w.rotation.y = Math.PI / 2; w.castShadow = true; g.add(w);
+    });
+    cyl(0.02, 1.0, matMetal, g, 0, 1.02, -0.38, 0, Math.PI / 2);
+    return g;
+  }
+  // Katlama masası: katlı çarşaflar + ütü
+  function kanatMakeFoldingTable() {
+    const g = new THREE.Group();
+    [[-0.82, -0.3], [0.82, -0.3], [-0.82, 0.3], [0.82, 0.3]].forEach(([x, z]) =>
+      cyl(0.025, 0.9, matMetal, g, x, 0.45, z));
+    bx(1.85, 0.05, 0.72, matMetal, g, 0, 0.92, 0);
+    bx(1.85, 0.06, 0.03, matMetal, g, 0, 0.95, 0.36);
+    bx(1.65, 0.04, 0.58, matDarkMetal, g, 0, 0.25, 0);
+    bx(0.55, 0.16, 0.4, matSheet, g, -0.4, 0.35, 0, 0.15);
+    [-0.55, 0, 0.55].forEach((x, si) => {
+      const mats = [matSheet, matV4Blanket, matSheet];
+      for (let i = 0; i < 2 + (si === 1 ? 1 : 0); i++)
+        bx(0.46, 0.08, 0.36, mats[(si + i) % mats.length], g, x, 0.99 + i * 0.085, rand(-0.02, 0.02), rand(-0.1, 0.1));
+    });
+    bx(0.22, 0.09, 0.12, matDarkMetal, g, 0.68, 1.0, -0.18, 0.4);
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.015, 6, 14, Math.PI), matV4Rubber);
+    handle.position.set(0.68, 1.05, -0.18); handle.rotation.y = 0.4; handle.castShadow = true; g.add(handle);
+    return g;
+  }
+  // Yerde taşan çamaşır sepeti: çıtalı sepet + sarkık çarşaf + yere dökülmüşler
+  function kanatMakeLaundryBasketFloor() {
+    const g = new THREE.Group();
+    [[-0.34, -0.24], [0.34, -0.24], [-0.34, 0.24], [0.34, 0.24]].forEach(([x, z]) =>
+      cyl(0.022, 0.64, matDarkMetal, g, x, 0.32, z));
+    bx(0.74, 0.05, 0.54, matDarkMetal, g, 0, 0.06, 0);
+    [0.2, 0.38, 0.56].forEach(y => {
+      bx(0.72, 0.07, 0.03, matPlastic, g, 0, y, 0.26);
+      bx(0.72, 0.07, 0.03, matPlastic, g, 0, y, -0.26);
+      bx(0.03, 0.07, 0.5, matPlastic, g, -0.35, y, 0);
+      bx(0.03, 0.07, 0.5, matPlastic, g, 0.35, y, 0);
+    });
+    bx(0.78, 0.05, 0.04, matDarkMetal, g, 0, 0.665, 0.26);
+    bx(0.78, 0.05, 0.04, matDarkMetal, g, 0, 0.665, -0.26);
+    [[-0.15, matSheet], [0.15, matV4Blanket]].forEach(([x, mat]) => {
+      const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.35, 6, 12), mat);
+      b.rotation.x = Math.PI / 2; b.position.set(x, 0.68, rand(-0.05, 0.05));
+      b.castShadow = true; g.add(b);
+    });
+    const drape = bx(0.45, 0.4, 0.025, matSheet, g, 0.05, 0.48, 0.3);
+    drape.rotation.x = 0.06;
+    const pile = kanatBall(g, 0.1, 0.07, 0.48, 0.2, matCloth);
+    pile.scale.set(1.3, 0.45, 0.9);
+    return g;
+  }
+  // Tıbbi atık torbaları: düğümlü sarı torba kümesi (+bir kırmızı)
+  function kanatMakeWasteBags() {
+    const g = new THREE.Group();
+    [[-0.32, -0.08, 0.3, kanatMatBagYellow], [0.22, 0.12, 0.36, kanatMatBagYellow],
+     [0.52, -0.28, 0.26, kanatMatBagRed], [-0.05, 0.38, 0.27, kanatMatBagYellow]].forEach(([x, z, r, mat]) => {
+      const bag = kanatBall(g, x, r * 0.78, z, r, mat);
+      bag.scale.set(1, 0.82, 1);
+      cyl(0.07, 0.14, mat, g, x, r * 0.82 + r * 0.72, z);
+      kanatBall(g, x, r * 0.82 + r * 0.72 + 0.08, z, 0.055, matDarkMetal).scale.y = 0.7;
+    });
+    const tag = bx(0.16, 0.2, 0.01, matV4Paper, g, 0.22, 0.47, 0.2);
+    tag.rotation.x = 0.15;
+    bx(0.16, 0.03, 0.012, bottleMats[0], g, 0.22, 0.52, 0.205);
+    return g;
+  }
+  // Kesici atık kutusu: sarı gövde + kırmızı kapak + uyarı şeridi
+  function kanatMakeSharpsBin() {
+    const g = new THREE.Group();
+    bx(0.55, 0.95, 0.45, kanatMatBagYellow, g, 0, 0.5, 0);
+    bx(0.58, 0.07, 0.48, matDarkMetal, g, 0, 0.045, 0);
+    const lid = bx(0.6, 0.09, 0.5, bottleMats[0], g, 0, 1.0, 0);
+    lid.rotation.z = 0.04;
+    bx(0.44, 0.1, 0.03, matV4Rubber, g, 0, 0.92, 0.24);
+    bx(0.5, 0.12, 0.02, bottleMats[0], g, 0, 0.72, 0.235);
+    kanatTag(g, 0, 0.48, 0.24, 0.3, 0.16);
+    cyl(0.015, 0.3, matDarkMetal, g, 0, 1.1, -0.1, 0, Math.PI / 2);
+    return g;
+  }
+  // Atık taşıma arabası: içi sarı torbalı çelik araba
+  function kanatMakeWasteCart() {
+    const g = new THREE.Group();
+    [[-0.5, -0.28], [0.5, -0.28], [-0.5, 0.28], [0.5, 0.28]].forEach(([x, z]) => {
+      cyl(0.022, 0.9, matMetal, g, x, 0.5, z);
+      const w = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.028, 8, 14), matDarkMetal);
+      w.position.set(x, 0.07, z); w.rotation.y = Math.PI / 2; w.castShadow = true; g.add(w);
+    });
+    bx(1.05, 0.04, 0.6, matDarkMetal, g, 0, 0.25, 0);
+    bx(1.1, 0.06, 0.05, matMetal, g, 0, 0.92, 0.3);
+    bx(1.1, 0.06, 0.05, matMetal, g, 0, 0.92, -0.3);
+    bx(0.05, 0.06, 0.65, matMetal, g, -0.53, 0.92, 0);
+    bx(0.05, 0.06, 0.65, matMetal, g, 0.53, 0.92, 0);
+    const bag = kanatBall(g, 0, 0.98, 0, 0.42, kanatMatBagYellow);
+    bag.scale.set(1.25, 0.75, 0.75);
+    cyl(0.09, 0.18, kanatMatBagYellow, g, 0.1, 1.32, 0);
+    kanatBall(g, 0.1, 1.43, 0, 0.07, matDarkMetal).scale.y = 0.7;
+    cyl(0.018, 0.9, matMetal, g, 0, 1.0, -0.38, 0, Math.PI / 2);
+    bx(0.3, 0.03, 0.08, matDarkMetal, g, 0, 0.12, 0.36);
+    return g;
+  }
+  // Turnike: çift gövde + üç kollu rotor (bir yana devrilmiş / kilitli hissi)
+  function kanatMakeTurnstile() {
+    const g = new THREE.Group();
+    bx(1.45, 0.03, 1.65, matDarkMetal, g, 0, 0.015, 0);
+    [-0.55, 0.55].forEach(x => {
+      bx(0.28, 1.0, 1.45, matMetal, g, x, 0.55, 0);
+      bx(0.32, 0.06, 1.5, matDarkMetal, g, x, 1.08, 0);
+      bx(0.02, 0.5, 1.1, kanatMatGlassDark, g, x + (x > 0 ? 0.15 : -0.15), 0.65, 0);
+      bx(0.3, 0.85, 0.05, matDarkMetal, g, x, 0.5, 0.73);
+      bx(0.3, 0.85, 0.05, matDarkMetal, g, x, 0.5, -0.73);
+    });
+    const rotor = new THREE.Group();
+    rotor.position.set(0, 0.98, -0.5); rotor.rotation.z = 0.55; g.add(rotor);
+    cyl(0.07, 0.14, matDarkMetal, rotor, 0, 0, 0, Math.PI / 2);
+    [[0, 1, 0], [-0.866, -0.5, 2.094], [0.866, -0.5, -2.094]].forEach(([dx, dy, rz]) => {
+      cyl(0.022, 0.6, matMetal, rotor, dx * 0.31, dy * 0.31, 0, 0, rz);
+      kanatBall(rotor, dx * 0.62, dy * 0.62, 0, 0.035, matV4Rubber);
+    });
+    bx(0.2, 0.05, 0.3, matDarkMetal, g, 0.55, 1.14, 0.45);
+    kanatBall(g, 0.55, 1.18, 0.45, 0.02, kanatMatLedGreen);
+    bx(0.34, 0.03, 0.5, bottleMats[0], g, -0.55, 1.12, 0);
+    return g;
+  }
+  // Parmak izi paneli: direkli okuyucu, records ekranı + iz sensörü
+  function kanatMakeFingerprintPanel() {
+    const g = new THREE.Group();
+    cyl(0.17, 0.05, matDarkMetal, g, 0, 0.025, 0);
+    bx(0.18, 1.15, 0.14, matDarkMetal, g, 0, 0.62, 0);
+    cyl(0.008, 1.0, matV4Rubber, g, 0.04, 0.7, 0.09);
+    const head = new THREE.Group();
+    head.position.set(0, 1.32, 0.03); head.rotation.x = -0.18; g.add(head);
+    bx(0.42, 0.55, 0.09, matMetal, head, 0, 0, 0);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.24),
+      new THREE.MeshBasicMaterial({ map: monitorTextureV4('records') }));
+    scr.position.set(0, 0.12, 0.05); head.add(scr);
+    bx(0.16, 0.2, 0.02, kanatMatGlassDark, head, 0, -0.13, 0.05);
+    [[0.05], [0.035], [0.02]].forEach(([r]) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.006, 6, 18), matMetal);
+      ring.position.set(0, -0.13, 0.065); head.add(ring);
+    });
+    kanatBall(head, 0.16, 0.24, 0.05, 0.018, bottleMats[0]);
+    kanatBall(head, -0.16, 0.24, 0.05, 0.018, kanatMatLedGreen);
+    return g;
+  }
+  // Ayaklı personel giriş tabelası (signTextureV4)
+  function kanatMakeStandingSign() {
+    const g = new THREE.Group();
+    [-0.5, 0.5].forEach(x => {
+      const leg = cyl(0.025, 1.15, matDarkMetal, g, x, 0.52, 0);
+      leg.rotation.z = x > 0 ? -0.18 : 0.18;
+      bx(0.07, 0.05, 0.5, matDarkMetal, g, x, 0.03, 0);
+    });
+    const board = new THREE.Group();
+    board.position.set(0, 1.08, 0); board.rotation.x = -0.1; g.add(board);
+    bx(1.25, 0.85, 0.06, matDarkMetal, board, 0, 0, 0);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.68),
+      new THREE.MeshBasicMaterial({ map: signTextureV4('PERSONEL GİRİŞİ') }));
+    face.position.z = 0.04; board.add(face);
+    const strut = cyl(0.018, 0.95, matDarkMetal, g, 0, 0.45, -0.18);
+    strut.rotation.x = 0.5;
+    return g;
+  }
+  // Oksijen tüp arabası (koridor kenarı)
+  function kanatMakeO2Cart() {
+    const g = new THREE.Group();
+    bx(0.55, 0.06, 0.45, matDarkMetal, g, 0, 0.12, 0);
+    [-0.2, 0.2].forEach(x => bx(0.05, 1.15, 0.05, matMetal, g, x, 0.7, -0.18));
+    [0.45, 1.15].forEach(y => bx(0.45, 0.05, 0.05, matMetal, g, 0, y, -0.18));
+    cyl(0.018, 0.45, matMetal, g, 0, 1.32, -0.18, 0, Math.PI / 2);
+    [[-0.11, kanatMatGasGreen], [0.11, matMetal]].forEach(([x, mat]) => {
+      cyl(0.085, 0.85, mat, g, x, 0.58, 0.02);
+      const cap = kanatBall(g, x, 1.02, 0.02, 0.085, mat); cap.scale.y = 0.6;
+      cyl(0.03, 0.09, matDarkMetal, g, x, 1.1, 0.02);
+      bx(0.08, 0.05, 0.08, matDarkMetal, g, x, 1.16, 0.02);
+    });
+    bx(0.4, 0.03, 0.02, matV4Rubber, g, 0, 0.95, 0.12);
+    [-0.24, 0.24].forEach(x => {
+      const w = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.032, 8, 16), matDarkMetal);
+      w.position.set(x, 0.09, 0.18); w.rotation.y = Math.PI / 2; w.castShadow = true; g.add(w);
+    });
+    return g;
+  }
+
+  // =====================================================================
+  // YERLEŞTİRMELER (oda oda — meşgul karo merkezleri ve kapı hatları açık)
+  // =====================================================================
+
+  // --- Yoğun Bakım (x32-36, y1-4; kapı (34,5)) ---
+  // Batı yatağı (baş kuzeye) + başı batısındaki vitals monitörü
+  placeObj(makeBedV4(), 33, 1, 0, 0.35, 0, 0.52, 1.08);
+  placeObj(kanatMakeICUMonitor(), 33, 1, -0.78, -0.55, 0, 0.32, 0.32);
+  // Doğu yatağı + başı doğusundaki vitals monitörü
+  placeObj(makeBedV4(), 35, 1, 0, 0.35, 0, 0.52, 1.08);
+  placeObj(kanatMakeICUMonitor(), 35, 1, 0.78, -0.55, 0, 0.32, 0.32);
+  // Güneydoğu köşede acil arabası (doğu duvar dibi, ön yüz batıya)
+  placeObj(makeCrashCartV4(), 36, 4, 0.55, -0.35, -Math.PI / 2, 0.35, 0.45);
+
+  // --- Çocuk Servisi (x38-44, y1-4; kapı (41,5); not (41,2) merkezde açık) ---
+  const kanatChildBedW = makeBedV4();
+  kanatChildBedW.scale.setScalar(0.85);
+  placeObj(kanatChildBedW, 39, 1, 0, 0.35, 0, 0.45, 0.92);
+  const kanatChildBedE = makeBedV4();
+  kanatChildBedE.scale.setScalar(0.85);
+  placeObj(kanatChildBedE, 43, 1, 0, 0.35, 0, 0.45, 0.92);
+  // Peluş ayılar yatakların ayak ucunda (gövde üstünde)
+  const kanatToyW = placeObj(kanatMakeBedToy(), 39, 1, 0.15, 0.5, -0.35, 0, 0);
+  kanatToyW.position.y = 0.67;
+  const kanatToyE = placeObj(kanatMakeBedToy(), 43, 1, -0.15, 0.5, 0.4, 0, 0);
+  kanatToyE.position.y = 0.67;
+  // Güneybatı köşede oyuncak köşesi
+  placeObj(kanatMakeToyCorner(), 38, 3, -0.4, 0.45, 0.4, 0.55, 0.5);
+
+  // --- Radyoloji (x32-36, y9-12; kapılar (34,8) ve (34,13) — merkez hat açık) ---
+  // MRI batı-merkezde, kayar masa +Z (güneye, batı yarıda)
+  placeObj(kanatMakeMRI(), 33, 10, -0.35, -0.25, 0, 1.08, 1.6);
+  // Işık panosu doğu duvarında (yüz batıya, MRI'a dönük)
+  placeObj(kanatMakeLightbox(), 36, 10, 0.62, -0.2, -Math.PI / 2, 0.22, 0.98);
+  // Kuzey kapı girişinin batısında kurşun önlük askısı
+  placeObj(kanatMakeApronStand(), 34, 9, -0.65, -0.55, 0.6, 0.38, 0.3);
+  // Güneydoğuda rapor masası (güney duvar dibi, ön yüz kuzeye)
+  placeObj(makeDeskV4(1.6), 35, 12, 0.45, 0.55, Math.PI, 0.85, 0.45);
+  // Güneybatıda sedye (baş batıya)
+  placeObj(makeGurneyV4(), 32, 12, 0.35, 0.45, Math.PI / 2, 1.05, 0.38);
+
+  // --- Tıbbi Arşiv-2 (x38-44, y9-12; kapılar (41,8) ve (41,13); hap (41,10) merkezde açık) ---
+  placeObj(makeShelfV4(), 38, 10, -0.62, 0, Math.PI / 2, 0.28, 0.98);
+  placeObj(makeShelfV4(), 44, 11, 0.62, 0, -Math.PI / 2, 0.28, 0.98);
+  placeObj(makeShelfV4(), 39, 9, -0.35, -0.62, 0, 0.98, 0.28);
+  placeObj(makeDeskV4(1.6), 39, 12, 0.35, 0.55, Math.PI, 0.85, 0.45);
+  placeObj(kanatMakeFileBoxStack(), 44, 12, -0.45, 0.45, 0.25, 0.55, 0.42);
+
+  // --- Fizyoterapi (x32-36, y17-21; kapı (34,16)) ---
+  placeObj(kanatMakeParallelBars(), 33, 19, -0.25, 0, 0, 0.42, 1.8);
+  placeObj(kanatMakeExerciseBalls(), 32, 21, 0, 0.4, 0.4, 0.92, 0.68);
+  placeObj(kanatMakePhysioMat(), 36, 20, -0.45, 0.2, Math.PI / 2, 0.45, 1.1);
+  placeObj(makeGurneyV4(), 35, 17, 0.5, -0.55, Math.PI / 2, 1.05, 0.38);
+  placeObj(kanatMakeDumbbellRack(), 34, 21, -0.55, 0.55, Math.PI, 0.9, 0.28);
+
+  // --- Sterilizasyon (x38-44, y17-21; kapı (41,16)) ---
+  placeObj(kanatMakeAutoclave(), 39, 18, -0.45, -0.2, 0.35, 0.9, 0.75);
+  placeObj(kanatMakeSterilePacks(), 38, 21, -0.28, 0.45, -0.2, 0.72, 0.52);
+  placeObj(kanatMakeInstrumentTrolley(), 40, 20, 0.45, -0.3, 0.4, 0.55, 0.38);
+  placeObj(makeShelfV4(), 44, 20, 0.62, 0.3, -Math.PI / 2, 0.28, 0.98);
+  placeObj(makeSink(), 44, 17, 0.6, -0.5, -Math.PI / 2, 0.3, 0.5);
+
+  // --- Soğuk Hava Deposu (x1-11, y24-27; kapı (6,22); not (6,25) merkezde açık) ---
+  // Kuzey duvarı morg çekmece bankı: batıda bitişik çift + doğuda tek (kapı boşluğu ortada)
+  placeObj(makeMorgueDrawersV4(), 3, 24, -0.2, -0.62, 0, 1.02, 0.85);
+  placeObj(makeMorgueDrawersV4(), 4, 24, -0.2, -0.62, 0, 1.02, 0.85);
+  placeObj(makeMorgueDrawersV4(), 8, 24, -0.2, -0.62, 0, 1.02, 0.85);
+  // Güneydoğu duvarında asılı torba rafı (yüz kuzeye)
+  placeObj(kanatMakeHangingBags(), 10, 27, -0.4, 0.5, Math.PI, 0.95, 0.35);
+  // Merkez-batıda sedye (baş batıya, not karosundan uzakta)
+  placeObj(makeGurneyV4(), 5, 26, 0.35, 0.35, Math.PI / 2, 1.05, 0.38);
+
+  // --- Personel Odası (x13-23, y24-27; kapı (18,22); hap (18,25) merkezde açık) ---
+  placeObj(kanatMakeLockers(), 13, 25, -0.62, -0.1, Math.PI / 2, 0.28, 1.25);
+  placeObj(kanatMakeLockers(), 23, 26, 0.62, 0, -Math.PI / 2, 0.28, 1.25);
+  placeObj(makeSofaV4(), 16, 27, 0, 0.45, Math.PI, 1.1, 0.5);
+  placeObj(kanatMakeCoffeeTable(), 16, 27, -0.15, -0.65, 0.12, 0.72, 0.38);
+  placeObj(makeDeskV4(1.6), 21, 24, 0.4, -0.5, 0, 0.85, 0.45);
+
+  // --- Çamaşırhane (x25-29, y24-27; kapı (27,22)) ---
+  placeObj(kanatMakeWasher(false), 26, 24, -0.45, -0.55, 0, 0.5, 0.4);
+  placeObj(kanatMakeWasher(true), 28, 24, 0.45, -0.55, 0, 0.5, 0.4);
+  placeObj(kanatMakeLaundryCartWide(), 25, 26, -0.35, 0.35, -0.3, 0.62, 0.38);
+  placeObj(kanatMakeFoldingTable(), 29, 27, -0.35, 0.5, Math.PI, 0.95, 0.4);
+  placeObj(kanatMakeLaundryBasketFloor(), 27, 27, -0.6, 0.35, 0.5, 0.45, 0.6);
+
+  // --- Tıbbi Atık (x32-36, y24-27; kapı (34,22); pil (34,25) merkezde açık) ---
+  placeObj(kanatMakeSharpsBin(), 32, 24, -0.55, -0.55, 0.2, 0.32, 0.28);
+  placeObj(makeBarrel(), 36, 24, 0.55, -0.55, 0, 0.36, 0.36);
+  placeObj(kanatMakeWasteBags(), 32, 26, -0.2, 0.3, 0.3, 0.78, 0.65);
+  placeObj(kanatMakeWasteBags(), 36, 26, 0.3, 0.2, -Math.PI / 2 + 0.2, 0.65, 0.78);
+  placeObj(kanatMakeWasteCart(), 33, 27, 0.35, 0.45, Math.PI - 0.15, 0.6, 0.4);
+
+  // --- Personel Girişi (x38-44, y24-27; kapı (41,22)) ---
+  // Kapının batısında ayaklı tabela (yüz kuzeye, geleni karşılar)
+  placeObj(kanatMakeStandingSign(), 40, 24, -0.6, -0.4, Math.PI - 0.25, 0.65, 0.3);
+  // Kapının doğusunda kilitli turnike şeridi (ana kapı hattı batıda açık)
+  placeObj(kanatMakeTurnstile(), 42, 24, 0, 0.45, 0, 0.73, 0.85);
+  // Turnikenin doğu-kuzeyinde parmak izi paneli (yüz kuzeye)
+  placeObj(kanatMakeFingerprintPanel(), 43, 25, -0.65, -0.55, Math.PI, 0.26, 0.2);
+  // Güney duvarında personel dolapları (yüz kuzeye)
+  placeObj(kanatMakeLockers(), 39, 27, -0.2, 0.55, Math.PI, 1.25, 0.28);
+  // Batı duvarı boyunca bekleme sırası
+  placeObj(makeWaitingRowV4(4), 38, 26, -0.6, -0.2, Math.PI / 2, 0.35, 1.35);
+
+  // --- Koridor sahnelemesi (hep duvar kenarlarında, merkez hat açık) ---
+  // Üst koridor güney kenarında sedye (pil (38,6) merkezine dokunmadan)
+  placeObj(makeGurneyV4(), 33, 7, 0, 0.55, 0.05, 1.05, 0.38);
+  // Üst koridor güney kenarında tekerlekli sandalye
+  placeObj(makeWheelchairV4(), 41, 7, -0.65, 0.5, -Math.PI / 2 + 0.35, 0.36, 0.55);
+  // Orta koridor kuzeybatı köşesinde acil arabası (pil (44,14) merkezine dokunmadan)
+  placeObj(makeCrashCartV4(), 32, 14, -0.55, -0.55, 0.35, 0.45, 0.35);
+  // Doğu dikey koridorunun batı kenarında oksijen tüp arabası
+  placeObj(kanatMakeO2Cart(), 45, 18, -0.6, 0.4, 0.3, 0.32, 0.3);
+  // Güney koridorunun kuzeybatı köşesinde atık torbaları (piller (10,23)/(30,23) merkezde açık)
+  placeObj(kanatMakeWasteBags(), 2, 23, 0.5, -0.35, 0.4, 0.78, 0.65);
+  // Güney koridorunun güney kenarında çamaşır arabası (kapı hatları (34,22)/(41,22) arasında)
+  placeObj(kanatMakeLaundryCartWide(), 37, 23, 0.5, 0.6, 0.15, 0.62, 0.38);
+}
+
   // Oyuncu başlangıcı: hasta odası (3,3), kapıya (güneye) bakar
   const sp = tileToWorld(START_TILE.tx, START_TILE.tz);
   player.pos.set(sp.x, 0, sp.z);
@@ -7619,6 +8465,9 @@ function atmoV2MoonWindow(cx, cy, cz, rotY, phase) {
   // Canavar başlangıcı: arşiv odasında uyur
   const mp = tileToWorld(22, 10);
   buildMonster(new THREE.Vector3(mp.x, 0, mp.z));
+  // İkinci canavar: Gözcü (The Rake) — soğuk hava deposunda uyur
+  const mrp = tileToWorld(6, 25);
+  buildRake(new THREE.Vector3(mrp.x, 0, mrp.z));
 }
 
 // ---------- Canavar modeli (primitiflerden) ----------
@@ -8343,7 +9192,7 @@ let flashPosSmooth = new THREE.Vector3(), flashTargetSmooth = new THREE.Vector3(
 function buildFlashlight() {
   flashlight = new THREE.SpotLight(0xfff2cf, 46, 30, 0.62, 0.45, 1.3);
   flashlight.castShadow = true;
-  flashlight.shadow.mapSize.set(1024, 1024);
+  flashlight.shadow.mapSize.set(2048, 2048);
   flashlight.shadow.bias = -0.0004;
   scene.add(flashlight); scene.add(flashlight.target);
   flashLightPoint = new THREE.PointLight(0xffe9bb, 1.4, 5, 1.8);
@@ -8617,6 +9466,8 @@ const SFX_FILES = {
   glass: 'sfx2/glass-break.wav', buzz: 'sfx2/electric-buzz.ogg', elevator: 'sfx2/elevator-ding.ogg',
   drag: 'sfx2/metal-drag.ogg', gravel: 'sfx2/gravel-steps.ogg', thud: 'sfx2/body-thud.ogg',
   cloth: 'sfx2/gravel-steps.ogg',
+  bonecrack: 'sfx3/bone-crack.ogg', wetdrag: 'sfx3/wet-drag.ogg', scrape: 'sfx3/metal-scrape.ogg',
+  distantscream: 'sfx3/distant-scream.ogg', flatline: 'sfx3/flatline.ogg', drip: 'sfx3/drip-loop.ogg', chain: 'sfx3/chain-rattle.ogg',
 };
 let sfxLoading = false;
 async function loadSFX() {
@@ -8635,7 +9486,7 @@ async function loadSFX() {
   for (const [key, file] of Object.entries(SFX_FILES)) {
     if (sfxBuffers[key]) continue;
     try {
-      const r = await fetch(file.startsWith('sfx2/') ? 'assets/' + file : 'assets/sfx/' + file);
+      const r = await fetch(file.includes('/') ? 'assets/' + file : 'assets/sfx/' + file);
       if (!r.ok) continue;
       sfxBuffers[key] = await actx.decodeAudioData(await r.arrayBuffer());
     } catch (e) { /* dosya yoksa prosedürel yedek */ }
@@ -8697,6 +9548,7 @@ function startGame() {
   if (scene) { /* sayfa yenileme en temizi */ }
   elapsed = 0; huntTimer = 0; monsterAwake = false;
   pagesCollected = 0; battery = 100; stamina = 100; shakeAmt = 0;
+  rakeAwake = false; rakeMode = 'dormant'; rakeStun = 0; rakeExposure = 0; rakeLungeTimer = 0; rakeWatchedToast = false; if (rake) rake.scale.setScalar(1);
   sanity = 100; crouching = false; crouchAmt = 0; exhausted = false; powerOn = false; notesRead = 0;
   if (typeof mp !== 'undefined' && mp.active) for (const e of mp.positions.values()) e.dead = false;
   vel.x = vel.z = 0; lookTarget.yaw = player.yaw; lookTarget.pitch = 0;
@@ -8708,6 +9560,7 @@ function startGame() {
   $('mainMenu').classList.add('hidden');
   $('endMenu').classList.add('hidden');
   $('pauseMenu').classList.add('hidden');
+  $('lobbyMenu').classList.add('hidden');
   $('hud').classList.remove('hidden');
   if (isTouch) $('mobileControls').classList.remove('hidden');
   gameState = 'playing';
@@ -8723,6 +9576,8 @@ function endGame(won) {
   const fb = $('fadeBlack'); if (fb) { fb.style.transition = ''; fb.style.opacity = 0; } $('fadeText').textContent = '';
   if (masterGain) masterGain.gain.value = settings.volume;
   if (monster) monster.scale.setScalar(1);
+  if (rake) rake.scale.setScalar(1);
+  { const bl = $('bloodSplatter'); if (bl) { bl.classList.remove('show'); bl.style.opacity = 0; } }
   if (jumpLight) jumpLight.visible = false;
   document.exitPointerLock && document.exitPointerLock();
   $('mobileControls').classList.add('hidden');
@@ -8740,31 +9595,35 @@ function endGame(won) {
   setTimeout(() => { $('hud').classList.add('hidden'); $('endMenu').classList.remove('hidden'); }, won ? 600 : 500);
 }
 
-function startJumpscare() {
+function startJumpscare(src) {
+  jumpscareSource = (src === 'rake' && rake) ? 'rake' : 'smily';
+  const killer = jumpscareSource === 'rake' ? rake : monster;
+  const blood0 = $('bloodSplatter');
+  if (blood0) { blood0.classList.remove('show'); blood0.style.opacity = 0; blood0.style.transform = 'translateY(-3%) scale(1)'; }
   gameState = 'jumpscare';
-  jumpscareTimer = 0; jumpscareScreamed = false;
+  jumpscareTimer = 0; jumpscareScreamed = false; jumpscareSecondScream = false; jumpscareFlatlined = false;
   shakeAmt = 2.2;
-  // Nefes kesilmesi: ses ani kısılır, çığlık 0.12 sn sonra patlar
   if (masterGain) masterGain.gain.value = 0.06;
   tone(620, 0.16, 'sawtooth', 0.12, 180);
-  // Canavarı, oyuncuya bakan yönden 0.85 m öne al (arkadaysa kamera snap ile dönecek)
-  const toM = new THREE.Vector3(monster.position.x - player.pos.x, 0, monster.position.z - player.pos.z);
+  const toM = new THREE.Vector3(killer.position.x - player.pos.x, 0, killer.position.z - player.pos.z);
   if (toM.lengthSq() < 0.001) toM.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
   toM.normalize();
-  monster.position.copy(player.pos).addScaledVector(toM, 1.15);
-  monster.position.y = 0;
-  monster.rotation.set(0, Math.atan2(player.pos.x - monster.position.x, player.pos.z - monster.position.z), 0);
-  monster.scale.setScalar(1);
-  // Mesafeyi KAFA kemiğinden ölç: kafa 1.1m uzakta dursun (gövde merkezi değil)
-  monster.updateMatrixWorld(true);
+  killer.position.copy(player.pos).addScaledVector(toM, 1.15);
+  killer.position.y = 0;
+  killer.rotation.set(0, Math.atan2(player.pos.x - killer.position.x, player.pos.z - killer.position.z), 0);
+  killer.scale.setScalar(1);
+  killer.updateMatrixWorld(true);
   const headW = new THREE.Vector3();
-  if (smilyHeadBone) smilyHeadBone.getWorldPosition(headW);
-  else headW.set(monster.position.x, monsterModelType === 'spider' ? 0.72 : 2.0, monster.position.z);
+  const hb = jumpscareSource === 'rake' ? rakeHeadBone : smilyHeadBone;
+  if (hb) hb.getWorldPosition(headW);
+  else headW.set(killer.position.x, jumpscareSource === 'rake' ? 0.95 : (monsterModelType === 'spider' ? 0.72 : 2.0), killer.position.z);
   const headDist = Math.hypot(headW.x - player.pos.x, headW.z - player.pos.z);
-  monster.position.addScaledVector(toM, 1.6 - headDist);
+  const targetHeadDist = jumpscareSource === 'rake' ? 1.1 : 1.6;
+  killer.position.addScaledVector(toM, targetHeadDist - headDist);
   jumpscareFaceY = headW.y;
-  jumpscareStartPos.copy(monster.position);
-  if (monsterModelType !== 'procedural') setMonsterAction('attack', 1.3);
+  jumpscareStartPos.copy(killer.position);
+  if (jumpscareSource === 'rake') { if (rakeActions.attack) setRakeAction('attack', 1.6); }
+  else if (monsterModelType !== 'procedural') setMonsterAction('attack', 1.3);
   if (!jumpLight) { jumpLight = new THREE.PointLight(0xffd9b0, 6, 7, 1.6); scene.add(jumpLight); }
   jumpLight.visible = true;
   const sf = $('scareFlash');
@@ -8773,7 +9632,7 @@ function startJumpscare() {
 }
 
 // ---------- Çevrimiçi (aynı sunucunun /ws relay'i; oda kodları SS- önekli) ----------
-const mp = { active: false, ws: null, myId: null, hostId: null, isHost: false, roomCode: '', name: 'Oyuncu', positions: new Map(), monsterSync: null, sendTimer: 0, monsterTimer: 0 };
+const mp = { active: false, ws: null, myId: null, hostId: null, isHost: false, roomCode: '', name: 'Oyuncu', positions: new Map(), monsterSync: null, rakeSync: null, sendTimer: 0, monsterTimer: 0, ready: false, readyMap: new Map() };
 const remotePlayers = new Map();
 function mpSend(data, to) {
   if (!mp.ws || mp.ws.readyState !== 1) return;
@@ -8799,6 +9658,7 @@ function updateMpStatus() {
       box.textContent = '👥 ' + mp.roomCode + ' • ' + (names.length + 1) + ' kişi • Host: ' + hostName;
     } else box.classList.add('hidden');
   }
+  if (typeof renderLobby === 'function') renderLobby();
 }
 function startMP(create) {
   initAudioOnce();
@@ -8834,18 +9694,50 @@ function startMP(create) {
     }
   };
 }
+function enterLobby() {
+  $('mainMenu').classList.add('hidden');
+  $('lobbyMenu').classList.remove('hidden');
+  renderLobby();
+}
+function renderLobby() {
+  const lm = $('lobbyMenu');
+  if (!lm || lm.classList.contains('hidden')) return;
+  $('lobbyCodeText').textContent = 'Kod: ' + mp.roomCode;
+  const list = $('lobbyList');
+  list.textContent = '';
+  const rows = [{ name: mp.name, self: true, isHost: mp.isHost, ready: mp.ready }];
+  for (const [id, e] of mp.positions.entries()) rows.push({ name: e.name, id, isHost: mp.hostId === id, ready: mp.readyMap.get(id) });
+  for (const r of rows) {
+    const row = document.createElement('div');
+    row.className = 'lobbyRow';
+    const left = document.createElement('span');
+    left.textContent = (r.isHost ? '👑 ' : '') + r.name + (r.self ? ' (sen)' : '');
+    const right = document.createElement('span');
+    right.textContent = r.ready ? '✓ HAZIR' : 'bekleniyor';
+    if (r.ready) right.className = 'readyOn';
+    row.appendChild(left); row.appendChild(right);
+    list.appendChild(row);
+  }
+  $('lobbyStartBtn').classList.toggle('hidden', !mp.isHost);
+  $('lobbyReadyBtn').textContent = mp.ready ? 'HAZIR ✓' : 'HAZIRIM';
+  $('lobbyHint').textContent = mp.isHost
+    ? 'Arkadaşların katılınca başlatabilirsin. Tek başına da başlayabilirsin — herkes aynı anda girer.'
+    : 'Host oyunu başlatınca herkes aynı anda girer.';
+}
+function doMPStart() {
+  if (!mp.isHost || !mp.active) return;
+  const at = Date.now() + 1800;
+  mpSend({ kind: 'gamestart', startAt: at });
+  try { mp.ws.send(JSON.stringify({ t: 'started' })); } catch (e) {}
+  showToast('OYUN BAŞLIYOR...', '', 1700);
+  setTimeout(() => startGame(), 1800);
+}
 function handleMPMessage(m) {
   if (m.t === 'joined') {
     mp.myId = m.id; mp.hostId = m.hostId; mp.isHost = (m.hostId === m.id); mp.active = true;
     (m.members || []).forEach(mem => { if (mem.id !== mp.myId) mp.positions.set(mem.id, { name: mem.name, x: 0, z: 0, yaw: 0, dead: false }); });
     updateMpStatus();
-    showToast(mp.isHost ? 'ODA KURULDU' : 'ODAYA GİRDİN', 'Kod: ' + mp.roomCode + ' • ' + (m.members || []).length + ' kişi oyunda', 2600);
-    startGame();
-    if (mp.isHost) {
-      // Odayı hemen kilitleme: misafir girsin diye 'started' canavar uyanınca gider (yedek: 25 sn)
-      setTimeout(() => { if (mp.isHost && mp.active) { try { mp.ws.send(JSON.stringify({ t: 'started' })); } catch (e) {} } }, 25000);
-    }
-    else mpSend({ kind: 'state-req' }, mp.hostId);
+    enterLobby();
     return;
   }
   if (m.t === 'err') {
@@ -8864,6 +9756,7 @@ function handleMPMessage(m) {
     const av = remotePlayers.get(m.id);
     if (av) { scene.remove(av.group); remotePlayers.delete(m.id); }
     mp.positions.delete(m.id);
+    mp.readyMap.delete(m.id);
     updateMpStatus();
     return;
   }
@@ -8946,19 +9839,31 @@ function handleMPData(data, from) {
       break;
     }
     case 'monster': mp.monsterSync = data; break;
+    case 'rake': mp.rakeSync = data; break;
     case 'fuse': {
       const ref = pages[data.idx];
       if (ref && !ref.taken) applyFuseTaken(ref, true);
       break;
     }
     case 'panel': if (!powerOn) applyPower(true); break;
-    case 'caught': if (data.victim === mp.myId && gameState === 'playing') startJumpscare(); break;
+    case 'caught': if (data.victim === mp.myId && gameState === 'playing') startJumpscare(data.source === 'rake' ? 'rake' : 'smily'); break;
     case 'win':
       if (gameState === 'playing') {
         showToast('KAÇTIN!', 'Ekipçe kurtuldunuz.', 2400);
         setTimeout(() => { if (gameState === 'playing') endGame(true); }, 900);
       }
       break;
+    case 'ready':
+      mp.readyMap.set(from, !!data.ready);
+      renderLobby();
+      break;
+    case 'gamestart': {
+      $('lobbyMenu').classList.add('hidden');
+      const delay = Math.max(0, Math.min(3500, (data.startAt || Date.now()) - Date.now()));
+      showToast('OYUN BAŞLIYOR...', '', Math.max(600, delay));
+      setTimeout(() => startGame(), delay);
+      break;
+    }
     case 'state-req':
       if (mp.isHost && monster) {
         mpSend({
@@ -8966,6 +9871,7 @@ function handleMPData(data, from) {
           fuses: pages.map((p, i) => p.taken ? i : -1).filter(i => i >= 0),
           power: powerOn,
           monster: { x: monster.position.x, z: monster.position.z, yaw: monster.rotation.y, mode: monsterMode, awake: monsterAwake },
+          rake: rake ? { x: rake.position.x, z: rake.position.z, yaw: rake.rotation.y, mode: rakeMode, awake: rakeAwake } : null,
         }, from);
       }
       break;
@@ -8978,6 +9884,11 @@ function handleMPData(data, from) {
         monster.rotation.y = data.monster.yaw;
         monsterMode = data.monster.mode || 'stalk';
         if (data.monster.awake) monsterAwake = true;
+      }
+      if (data.rake) {
+        mp.rakeSync = data.rake;
+        rakeAwake = !!data.rake.awake; rakeMode = data.rake.mode || 'stalk';
+        if (rake) { rake.position.set(data.rake.x, 0, data.rake.z); rake.rotation.y = data.rake.yaw || 0; }
       }
       break;
     }
@@ -9025,6 +9936,7 @@ function mpTick(dt) {
     if (mp.monsterTimer <= 0) {
       mp.monsterTimer = 0.1;
       mpSend({ kind: 'monster', x: monster.position.x, z: monster.position.z, yaw: monster.rotation.y, mode: monsterMode, awake: monsterAwake, lunge: lungeTimer > 0 });
+      if (rake) mpSend({ kind: 'rake', x: rake.position.x, z: rake.position.z, yaw: rake.rotation.y, mode: rakeMode, awake: rakeAwake, speed: rakeNowSpeed });
     }
   }
   for (const av of remotePlayers.values()) {
@@ -9230,7 +10142,8 @@ function tryInteract() {
       ft.textContent = 'Asansör yükseliyor...';
       setTimeout(() => { ft.textContent = 'Dingin ışık... Sessizlik...'; }, 1500);
       setTimeout(() => { ft.textContent = 'Hoparlörde bir fısıltı: "Gülümsemeye devam et."'; }, 2900);
-      setTimeout(() => endGame(true), 4200);
+      setTimeout(() => { ft.textContent = 'Asansör yükselirken kapının altından yavaş bir kazıma sesi geldi; sanki uzun bir parmak hâlâ ona bakılmasını bekliyordu.'; }, 3500);
+      setTimeout(() => endGame(true), 5200);
     } else if (pagesCollected >= TOTAL_PAGES) {
       playLocked();
       showToast('ELEKTRİK YOK', 'Önce Elektrik Odası paneline sigortaları tak!', 2400);
@@ -9542,6 +10455,288 @@ function updateMonster(dt) {
   }
 }
 
+// ---------- İkinci canavar: THE RAKE (Gözcü) ----------
+let rake = null, rakeMixer = null, rakeActions = {}, rakeCurrentAction = null;
+let rakeHeadBone = null, rakeParts = {};
+let rakeMode = 'dormant', rakeAwake = false, rakePhase = 0, rakeNowSpeed = 0;
+let rakeStun = 0, rakeExposure = 0, rakeLungeTimer = 0, rakeLungeCd = 6, rakeStepPhase = 0, rakeWatchedToast = false;
+function setRakeAction(name, ts = 1) {
+  const next = rakeActions[name] || rakeActions.walk || rakeActions.idle || Object.values(rakeActions)[0];
+  if (!next) return;
+  next.timeScale = ts; next.enabled = true;
+  if (rakeCurrentAction !== next) {
+    if (rakeCurrentAction) rakeCurrentAction.fadeOut(0.22);
+    next.reset().fadeIn(0.22).play();
+    rakeCurrentAction = next;
+  }
+}
+function makeBlobMesh(size = 2.4) {
+  const [c, g] = makeCanvas(128, 128);
+  const grad = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+  grad.addColorStop(0, 'rgba(0,0,0,0.8)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.02; m.renderOrder = 1;
+  return m;
+}
+function buildRakeProcedural(g) {
+  const mat = new THREE.MeshStandardMaterial({ color: 0x6b5f4e, roughness: 0.95 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x241e1a, roughness: 1 });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.9, 6, 12), mat);
+  body.rotation.x = Math.PI / 2; body.position.y = 0.95; body.castShadow = true; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 12), mat);
+  head.scale.set(0.9, 1.05, 1.25); head.position.set(0, 0.78, 0.68); head.castShadow = true; g.add(head);
+  const eyeM = new THREE.MeshBasicMaterial({ color: 0xff3020 });
+  [-0.07, 0.07].forEach(ex => {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), eyeM);
+    e.position.set(ex, 0.84, 0.86); g.add(e);
+  });
+  [-1, 1].forEach(s => {
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.025, 1.15, 8), mat);
+    arm.position.set(s * 0.3, 0.55, 0.42); arm.rotation.x = 0.5; arm.rotation.z = s * 0.25; arm.castShadow = true; g.add(arm);
+    for (let f = 0; f < 3; f++) {
+      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.22, 6), dark);
+      claw.position.set(s * 0.3 + (f - 1) * 0.05, 0.12, 0.72); claw.rotation.x = Math.PI; g.add(claw);
+    }
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.03, 0.95, 8), mat);
+    leg.position.set(s * 0.17, 0.5, -0.55); leg.rotation.x = -0.45; leg.rotation.z = s * 0.15; leg.castShadow = true; g.add(leg);
+  });
+}
+function buildRake(pos) {
+  rake = new THREE.Group();
+  rake.position.copy(pos);
+  scene.add(rake);
+  buildRakeProcedural(rake);
+  rake.add(makeBlobMesh(2.4));
+  loadRakeGLB();
+}
+function applyRakeGLB(gltf) {
+  if (!rake) return;
+  const model = gltf.scene;
+  model.traverse(o => {
+    if (o.isMesh) {
+      o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+      if (o.material) {
+        o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(m => {
+          if (m.color) m.color.multiplyScalar(0.38);
+          m.roughness = 0.95;
+          if ('emissive' in m && m.emissive) m.emissive = new THREE.Color((o.name || '').toLowerCase().includes('eye') ? 0x555555 : 0x000000);
+        });
+      }
+    }
+  });
+  const holder = new THREE.Group();
+  holder.add(model);
+  while (rake.children.length) rake.remove(rake.children[0]);
+  rake.add(holder);
+  let skinned = null;
+  model.traverse(o => { if (o.isSkinnedMesh && !skinned) skinned = o; });
+  if (skinned) {
+    model.scale.setScalar(0.01);
+    for (let i = 0; i < 2; i++) {
+      rake.updateMatrixWorld(true);
+      skinned.computeBoundingSphere();
+      if (!skinned.boundingSphere) break;
+      const ws = skinned.boundingSphere.clone().applyMatrix4(skinned.matrixWorld);
+      model.scale.multiplyScalar(1.5 / Math.max(ws.radius, 0.001));
+    }
+    rake.updateMatrixWorld(true);
+    if (skinned.computeBoundingBox) {
+      skinned.computeBoundingBox();
+      if (skinned.boundingBox) {
+        const bb = skinned.boundingBox.clone().applyMatrix4(skinned.matrixWorld);
+        holder.position.y = -bb.min.y - 0.015;
+        holder.position.x = -((bb.min.x + bb.max.x) / 2 - rake.position.x);
+        holder.position.z = -((bb.min.z + bb.max.z) / 2 - rake.position.z);
+      }
+    }
+    const findB = kw => skinned.skeleton.bones.find(b => b.name.toLowerCase().includes(kw));
+    rakeHeadBone = findB('head') || null;
+    rakeParts = {
+      thighL: findB('thighl'), thighR: findB('thighr'),
+      shinL: findB('shinl'), shinR: findB('shinr'),
+      footL: findB('footl'), footR: findB('footr'),
+      armL: findB('upper_arml'), armR: findB('upper_armr'),
+      foreL: findB('forearml'), foreR: findB('forearmr'),
+    };
+  }
+  rake.add(makeBlobMesh(2.4));
+  rakeMixer = new THREE.AnimationMixer(model);
+  rakeActions = {};
+  const findC = kw => gltf.animations.find(c => c.name.toLowerCase().includes(kw));
+  [['idle', findC('idle standing') || findC('idle')], ['walk', findC('|walk')], ['run', findC('|run')],
+   ['attack', findC('attack1')], ['attack2', findC('attack2')], ['screech', findC('screech')], ['search', findC('search')]]
+    .forEach(([k, c]) => { if (c) rakeActions[k] = rakeMixer.clipAction(c); });
+  if (!rakeActions.walk && gltf.animations[0]) {
+    const a = rakeMixer.clipAction(gltf.animations[0]);
+    rakeActions.walk = a; rakeActions.idle = a;
+  }
+  setRakeAction('idle', 0.8);
+  rakeMixer.update(0.01);
+}
+function loadRakeGLB() {
+  const tryPath = () => {
+    new GLTFLoader().load('assets/rake/rake.glb',
+      gltf => { try { applyRakeGLB(gltf); monsterLog('rake path ok'); } catch (e) { monsterLog('rake apply error: ' + e.message); } },
+      undefined,
+      e => monsterLog('rake load error: ' + (e && e.message)));
+  };
+  if (window.__RAKE_GLB_B64__) {
+    try {
+      const ab = b64ToBuffer(window.__RAKE_GLB_B64__);
+      window.__RAKE_GLB_B64__ = null;
+      new GLTFLoader().parse(ab, '',
+        gltf => { try { applyRakeGLB(gltf); monsterLog('rake embedded ok'); } catch (e) { monsterLog('rake apply error: ' + e.message); tryPath(); } },
+        e => { monsterLog('rake parse error: ' + (e && e.message)); tryPath(); });
+      return;
+    } catch (e) { monsterLog('rake decode error: ' + e.message); }
+  }
+  tryPath();
+}
+function updateRake(dt) {
+  if (!rake) return;
+  if (mp.active && !mp.isHost) { syncRakeFromHost(dt); return; }   // misafir: hosttan senkron
+  const rPos = rake.position;
+  let target = { x: player.pos.x, z: player.pos.z, yaw: player.yaw, self: true, id: null };
+  let tDist = Math.hypot(player.pos.x - rPos.x, player.pos.z - rPos.z);
+  if (mp.active) {
+    for (const [pid, rp] of mp.positions) {
+      if (pid === mp.myId || rp.dead) continue;
+      const d = Math.hypot(rp.x - rPos.x, rp.z - rPos.z);
+      if (d < tDist) { tDist = d; target = { x: rp.x, z: rp.z, yaw: rp.yaw || 0, self: false, id: pid }; }
+    }
+  }
+  if (!rakeAwake && (pagesCollected >= 1 || elapsed > 75)) {
+    rakeAwake = true; rakeMode = 'stalk';
+    showToast('Bir şey sürünerek yaklaşıyor...', 'Gözünü ayırma. Baktığın sürece sana ulaşamaz.', 3400);
+    playSFX('growl', { vol: 0.6, rate: 0.6 });
+    playWhisper(0);
+  }
+  if (!rakeAwake) {
+    if (rakeMixer) { setRakeAction('idle', 0.5); rakeMixer.update(dt); }
+    return;
+  }
+  const dx = target.x - rPos.x, dz = target.z - rPos.z;
+  const dist = Math.hypot(dx, dz) || 0.001;
+  const localDist = Math.hypot(player.pos.x - rPos.x, player.pos.z - rPos.z);
+  const observedBy = (px, pz, pyaw) => {
+    const d = Math.hypot(rPos.x - px, rPos.z - pz);
+    if (d > 24 || d < 0.1) return false;
+    const fx = -Math.sin(pyaw), fz = -Math.cos(pyaw);
+    const dot = ((rPos.x - px) / d) * fx + ((rPos.z - pz) / d) * fz;
+    return dot > 0.82 && hasLOS({ x: px, z: pz }, { x: rPos.x, z: rPos.z });
+  };
+  let observed = observedBy(player.pos.x, player.pos.z, player.yaw);
+  if (mp.active) for (const rp of mp.positions.values()) { if (!rp.dead && observedBy(rp.x, rp.z, rp.yaw || 0)) observed = true; }
+  const litLocal = flashlightOn && battery > 0 && localDist < 17 && observedBy(player.pos.x, player.pos.z, player.yaw);
+  if (litLocal) rakeExposure += dt; else rakeExposure = Math.max(0, rakeExposure - dt * 0.7);
+  let speed = 0;
+  if (rakeStun > 0) {
+    rakeStun -= dt; rakeMode = 'stunned';
+  } else if (rakeExposure > 1.6) {
+    rakeStun = 1.3; rakeExposure = 0; rakeMode = 'stunned';
+    playSFX('thud', { vol: clamp(1 - dist / 22, 0.15, 0.8), pan: panToPos(rPos.x, rPos.z) });
+    if (!mp.active || mp.isHost) showToast('GÖZCÜ DONDU', 'Işık onu da durdurur — ama uzun sürmez.', 1800);
+  } else if (observed) {
+    rakeMode = 'watch';
+    if (!rakeWatchedToast) {
+      rakeWatchedToast = true;
+      if (target.self) showToast('KIPIRDAMA. Ona bakmaya devam et.', 'Gözünü kırpma; donması senin bakışına bağlı.', 2800);
+    }
+  } else {
+    rakeWatchedToast = false;
+    if (dist < 7 || (playerNoise > 1.1 && dist < 16)) { rakeMode = 'chase'; speed = 4.6 + pagesCollected * 0.25; }
+    else { rakeMode = 'stalk'; speed = 1.7; }
+  }
+  if (rakeMode !== 'watch' && rakeMode !== 'stunned') rakeWatchedToast = false;
+  rakeLungeCd -= dt;
+  if (rakeLungeTimer > 0) rakeLungeTimer -= dt;
+  else if (rakeMode === 'chase' && dist > 1.4 && dist < 2.9 && rakeLungeCd <= 0) {
+    rakeLungeTimer = 0.35; rakeLungeCd = rand(4, 6);
+    playSFX('growl', { vol: 0.9, pan: panToPos(rPos.x, rPos.z), rate: 1.3 });
+    if (rakeMixer) setRakeAction('attack', 1.5);
+  }
+  if (rakeLungeTimer > 0) speed *= 1.9;
+  rakeNowSpeed = (rakeMode === 'stunned' || rakeMode === 'watch') ? 0 : speed;
+  if (speed > 0) {
+    const nx = dx / dist, nz = dz / dist;
+    rPos.x += nx * speed * dt; rPos.z += nz * speed * dt;
+    resolveCollisions(rPos, 0.42);
+    rake.rotation.y = angleLerp(rake.rotation.y, Math.atan2(nx, nz), Math.min(1, dt * 7));
+  } else {
+    rake.rotation.y = angleLerp(rake.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 5));
+  }
+  if (rakeNowSpeed > 0.1) rakePhase += dt * rakeNowSpeed * 2.6;
+  if (rakeMixer) {
+    if (rakeMode === 'stunned') setRakeAction('idle', 0.18);
+    else if (rakeLungeTimer > 0) setRakeAction('attack', 1.5);
+    else if (rakeMode === 'watch') setRakeAction('idle', 0.08);
+    else if (rakeMode === 'chase') setRakeAction('run', 1.6);
+    else if (rakeMode === 'stalk') setRakeAction('walk', 0.75);
+    rakeMixer.update(dt);
+    const B = rakeParts, ph = rakePhase, amp = clamp(rakeNowSpeed / 3, 0, 1);
+    if (amp > 0.02) {
+      if (B.thighL) B.thighL.rotation.x += -Math.sin(ph) * 0.5 * amp;
+      if (B.thighR) B.thighR.rotation.x += Math.sin(ph) * 0.5 * amp;
+      if (B.shinL) B.shinL.rotation.x += Math.max(0, Math.sin(ph - 0.9)) * 0.7 * amp;
+      if (B.shinR) B.shinR.rotation.x += Math.max(0, Math.sin(ph + Math.PI - 0.9)) * 0.7 * amp;
+      if (B.armL) B.armL.rotation.x += -Math.sin(ph) * 0.3 * amp;
+      if (B.armR) B.armR.rotation.x += Math.sin(ph) * 0.3 * amp;
+    }
+    if (rakeHeadBone) {
+      const ty = Math.atan2(target.x - rPos.x, target.z - rPos.z);
+      let dd = ty - rake.rotation.y;
+      while (dd > Math.PI) dd -= Math.PI * 2;
+      while (dd < -Math.PI) dd += Math.PI * 2;
+      rakeHeadBone.rotation.y += clamp(dd, -0.7, 0.7) * (rakeMode === 'watch' ? 0.9 : 0.4);
+    }
+    rPos.y = rakeNowSpeed > 0.1 ? Math.abs(Math.sin(rakePhase)) * 0.04 : 0;
+  }
+  rakeStepPhase += rakeNowSpeed * dt;
+  if (rakeStepPhase > 1.7 && rakeNowSpeed > 0.2) {
+    rakeStepPhase = 0;
+    if (localDist < 16 && !playSFX('wetdrag', { vol: clamp(0.55 * (1 - localDist / 17), 0.03, 0.55), pan: panToPos(rPos.x, rPos.z), rate: 0.9, dur: 2.2 }))
+      playSFX('drag', { vol: clamp(0.5 * (1 - localDist / 17), 0.03, 0.5), pan: panToPos(rPos.x, rPos.z), rate: 0.62, dur: 1.1 });
+  }
+  if (dist < 1.05 && gameState === 'playing') {
+    if (target.self) startJumpscare('rake');
+    else if (mp.isHost) {
+      const rp = mp.positions.get(target.id);
+      if (rp && !rp.dead) { rp.dead = true; mpSend({ kind: 'caught', victim: target.id, source: 'rake' }); }
+    }
+  }
+}
+
+function syncRakeFromHost(dt) {
+  const s = mp.rakeSync;
+  if (!rake) return;
+  if (!s) {
+    if (rakeMixer) { setRakeAction('idle', 0.5); rakeMixer.update(dt); }
+    return;
+  }
+  const px = rake.position.x, pz = rake.position.z;
+  rake.position.x = damp(rake.position.x, s.x, 12, dt);
+  rake.position.z = damp(rake.position.z, s.z, 12, dt);
+  rake.rotation.y = angleLerp(rake.rotation.y, s.yaw || 0, Math.min(1, dt * 10));
+  const moved = Math.hypot(rake.position.x - px, rake.position.z - pz);
+  rakeNowSpeed = (s.speed != null) ? damp(rakeNowSpeed, s.speed, 10, dt) : damp(rakeNowSpeed, moved / Math.max(dt, 0.001), 8, dt);
+  rakeMode = s.mode || 'stalk';
+  if (s.awake && !rakeAwake) rakeAwake = true;
+  if (rakeNowSpeed > 0.1) rakePhase += dt * rakeNowSpeed * 2.6;
+  if (rakeMixer) {
+    if (rakeMode === 'stunned') setRakeAction('idle', 0.18);
+    else if (rakeMode === 'watch') setRakeAction('idle', 0.08);
+    else if (rakeMode === 'chase' && rakeNowSpeed > 3.2) setRakeAction('run', 1.45);
+    else if (rakeNowSpeed > 0.4) setRakeAction('walk', 0.85);
+    else setRakeAction('idle', 0.5);
+    rakeMixer.update(dt);
+    rake.position.y = rakeNowSpeed > 0.3 ? Math.abs(Math.sin(rakePhase)) * 0.04 : 0;
+  }
+}
+
 // ---------- Ana güncelleme ----------
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
 const _negY = new THREE.Vector3(0, -1, 0);
@@ -9722,6 +10917,7 @@ function animate() {
     if (gameState === 'playing') {
       updatePlayer(dt);
       updateMonster(dt);
+      updateRake(dt);
       mpTick(dt);
       updateWatcher(dt);
       updateDirector();
@@ -9736,8 +10932,10 @@ function animate() {
       // Düşük akıl: sahte fısıltılar + mikro titremeler
       if (sanity < 40 && Math.random() < dt * 0.06) { playWhisper(rand(-1, 1)); shakeAmt = Math.max(shakeAmt, 0.12); }
       // kalp atışı + tehlike vinyeti
-      if (monsterAwake && monster) {
-        const d = Math.hypot(player.pos.x - monster.position.x, player.pos.z - monster.position.z);
+      if ((monsterAwake && monster) || (rakeAwake && rake)) {
+        const dM = monster ? Math.hypot(player.pos.x - monster.position.x, player.pos.z - monster.position.z) : 99;
+        const dR = (rakeAwake && rake) ? Math.hypot(player.pos.x - rake.position.x, player.pos.z - rake.position.z) : 99;
+        const d = Math.min(dM, dR);
         const danger = clamp(1 - d / 26, 0, 1);
         $('dangerVignette').style.opacity = (danger * (0.55 + 0.45 * Math.sin(elapsed * (3 + danger * 7)))).toFixed(2);
         heartTimer -= dt;
@@ -9781,52 +10979,66 @@ function animate() {
     if (gameState === 'jumpscare') {
       jumpscareTimer += dt;
       const t = jumpscareTimer;
-      // 0.12 sn'lik sessizlikten sonra katmanlı çığlık patlar
+      const killer = jumpscareSource === 'rake' && rake ? rake : monster;
       if (!jumpscareScreamed && t > 0.12) {
         jumpscareScreamed = true;
         playScreech();
-        playSFX('growl', { vol: 1.0, rate: 0.72 });
+        playSFX('growl', { vol: 1.0, rate: jumpscareSource === 'rake' ? 0.55 : 0.72 });
+        playSFX('bonecrack', { vol: 0.9, rate: 0.9 });
+        playSFX('distantscream', { vol: 0.55, rate: 1.15 });
+        if (jumpscareSource === 'rake' && rakeActions.screech) setRakeAction('screech', 1.35);
         tone(46, 0.85, 'sine', 0.85, 30);
         if (masterGain) masterGain.gain.value = settings.volume;
-        shakeAmt = 2.6;
+        shakeAmt = 2.8;
+        const bl = $('bloodSplatter'); if (bl) bl.classList.add('show');
       }
-      const faceY = monsterModelType === 'spider' ? 0.72 : monsterModelType === 'smily' ? 1.18 : 2.0;
-      // Canavar kameraya hamle yapar: 0.85 m -> 0.42 m
-      const lungeK = clamp((t - 0.1) / 0.45, 0, 1);
+      if (!jumpscareSecondScream && t > 0.98) {
+        jumpscareSecondScream = true;
+        playSFX('growl', { vol: 1.0, rate: 1.25 });
+        playSFX('bonecrack', { vol: 0.8, rate: 1.2 });
+        shakeAmt = 2.4;
+      }
+      const faceY = jumpscareSource === 'rake' ? 0.95 : (monsterModelType === 'spider' ? 0.72 : monsterModelType === 'smily' ? 1.18 : 2.0);
+      const lungeK = clamp((t - 0.1) / 0.4, 0, 1);
       const easeK = 1 - Math.pow(1 - lungeK, 3);
+      const secondPush = clamp((t - 0.95) / 0.25, 0, 1) * 0.12;
       const toPlayer = _v.set(player.pos.x - jumpscareStartPos.x, 0, player.pos.z - jumpscareStartPos.z).normalize();
-      monster.position.copy(jumpscareStartPos).addScaledVector(toPlayer, easeK * 0.1);
-      monster.position.y = 0;
-      const sc = 1 + 0.08 * (1 - Math.exp(-Math.max(0, t - 0.12) * 7));
-      monster.scale.setScalar(sc);
-      if (monsterModelType !== 'procedural') setMonsterAction('attack', 1.3);
+      killer.position.copy(jumpscareStartPos).addScaledVector(toPlayer, easeK * 0.16 + secondPush);
+      killer.position.y = 0;
+      const sc = 1 + 0.22 * (1 - Math.exp(-Math.max(0, t - 0.12) * 6));
+      killer.scale.setScalar(sc);
+      if (jumpscareSource === 'rake') { setRakeAction('attack', 1.6); if (rakeMixer) rakeMixer.update(dt); }
+      else if (monsterModelType !== 'procedural') setMonsterAction('attack', 1.3);
       else if (monsterParts.armL) {
         monsterParts.head.rotation.z = Math.sin(t * 34) * 0.35;
         monsterParts.armL.rotation.x = -2.2; monsterParts.armR.rotation.x = -2.2;
       }
-      if (monsterMixer) monsterMixer.update(dt);
-      // Kamera yüze kilitlenir + rotasyonel sarsıntı + FOV patlaması
-      if (smilyHeadBone) {
-        smilyHeadBone.getWorldPosition(_v);
-        camera.lookAt(_v.x, _v.y, _v.z);
-      } else {
-        camera.lookAt(monster.position.x, jumpscareFaceY * sc, monster.position.z);
-      }
-      const decay = Math.exp(-t * 1.1);
-      camera.rotation.z += Math.sin(t * 47) * 0.045 * decay + rand(-1, 1) * 0.025 * decay;
-      camera.rotation.x += rand(-1, 1) * 0.018 * decay;
-      camera.fov = 74 + 13 * Math.exp(-Math.max(0, t - 0.12) * 2.6) + Math.sin(t * 31) * 1.4 * decay;
+      if (jumpscareSource !== 'rake' && monsterMixer) monsterMixer.update(dt);
+      const kb = jumpscareSource === 'rake' ? rakeHeadBone : smilyHeadBone;
+      if (kb) { kb.getWorldPosition(_v); camera.lookAt(_v.x, _v.y, _v.z); }
+      else camera.lookAt(killer.position.x, jumpscareFaceY * sc, killer.position.z);
+      const decay = Math.exp(-t * 1.0);
+      camera.rotation.z += Math.sin(t * 47) * 0.06 * decay + rand(-1, 1) * 0.04 * decay;
+      camera.rotation.x += rand(-1, 1) * 0.03 * decay;
+      camera.rotation.y += Math.sin(t * 39) * 0.02 * decay;
+      camera.fov = 74 + 22 * Math.exp(-Math.max(0, t - 0.12) * 2.2) + Math.sin(t * 31) * 2.2 * decay;
       camera.updateProjectionMatrix();
       if (jumpLight) {
         jumpLight.position.set(player.pos.x, 1.55, player.pos.z);
-        jumpLight.intensity = ((t > 0.3 && t < 0.38) || (t > 0.58 && t < 0.65)) ? 16 : 5 + Math.random() * 1.5;
+        const strobeOn = (t > 0.3 && t < 0.38) || (t > 0.58 && t < 0.65) || (t > 0.95 && t < 1.02) || (t > 1.3 && t < 1.36);
+        jumpLight.intensity = strobeOn ? 18 : 5 + Math.random() * 1.5;
       }
-      // Kırmızı flaş + ortada kısa blackout kesmesi
       const sf = $('scareFlash');
-      if (t > 0.55 && t < 0.62) { sf.style.background = '#000'; sf.style.opacity = 0.75; }
-      else { sf.style.background = '#900'; sf.style.opacity = Math.max(0, (settings.reducedMotion ? 0.06 : 0.2) - t * 0.1); }
-      if (t > 1.7) { const fb = $('fadeBlack'); fb.style.transition = 'opacity .3s'; fb.style.opacity = 1; }
-      if (t > 2.05) endGame(false);
+      if (t > 0.55 && t < 0.62) { sf.style.background = '#000'; sf.style.opacity = 0.8; }
+      else { sf.style.background = '#900'; sf.style.opacity = Math.max(0, (settings.reducedMotion ? 0.06 : 0.22) - t * 0.08); }
+      const bl2 = $('bloodSplatter');
+      if (bl2) {
+        bl2.style.opacity = clamp((t - 0.15) * 1.4, 0, settings.reducedMotion ? 0.35 : 0.9);
+        bl2.style.transform = 'translateY(' + clamp((t - 0.15) * 6, 0, 3).toFixed(2) + '%) scale(' + (1 + clamp((t - 0.12) * 0.3, 0, 0.12)).toFixed(3) + ')';
+      }
+      if (t > 2.3 && !jumpscareFlatlined) { jumpscareFlatlined = true; playSFX('flatline', { vol: 0.7 }); }
+      if (t > 2.3) { const fb = $('fadeBlack'); fb.style.transition = 'opacity .3s'; fb.style.opacity = 1; }
+      if (t > 2.7) endGame(false);
     }
     if (monsterMixer && gameState !== 'jumpscare') monsterMixer.update(dt);
     updateSmilyBones(dt);
@@ -9934,9 +11146,11 @@ function animate() {
   if (horrorPass) {
     const u = horrorPass.uniforms;
     u.uTime.value = elapsed;
-    const md = monster ? Math.hypot(monster.position.x - player.pos.x, monster.position.z - player.pos.z) : 99;
+    const md0 = monster ? Math.hypot(monster.position.x - player.pos.x, monster.position.z - player.pos.z) : 99;
+    const md = (rake && rakeAwake) ? Math.min(md0, Math.hypot(rake.position.x - player.pos.x, rake.position.z - player.pos.z)) : md0;
     const rmScale = settings.reducedMotion ? 0.35 : 1;
-    u.uFear.value = rmScale * (gameState === 'jumpscare' ? 1 : monsterAwake ? clamp(1 - md / 24, 0, 1) : 0);
+    u.uFear.value = rmScale * (gameState === 'jumpscare' ? 1 : (monsterAwake || (rake && rakeAwake)) ? clamp(1 - md / 24, 0, 1) : 0);
+    if (u.uJumpscare) u.uJumpscare.value = gameState === 'jumpscare' ? (settings.reducedMotion ? 0.3 : 1) : 0;
     u.uSanityLow.value = rmScale * clamp(1 - sanity / 45, 0, 1);
     u.uShake.value = Math.min(shakeAmt, 1.1);
   }
@@ -9952,6 +11166,7 @@ const HorrorShader = {
     uFear: { value: 0 },
     uSanityLow: { value: 0 },
     uShake: { value: 0 },
+    uJumpscare: { value: 0 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -9959,7 +11174,7 @@ const HorrorShader = {
   `,
   fragmentShader: `
     uniform sampler2D tDiffuse;
-    uniform float uTime, uFear, uSanityLow, uShake;
+    uniform float uTime, uFear, uSanityLow, uShake, uJumpscare;
     varying vec2 vUv;
     float rnd(vec2 co) { return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
@@ -9967,6 +11182,12 @@ const HorrorShader = {
       float distort = uFear * 0.10 + uSanityLow * 0.09;
       uv += (uv - 0.5) * distort * distance(uv, vec2(0.5)) * 2.0;
       uv += vec2(rnd(uv * 31.0 + uTime), rnd(uv * 47.0 - uTime)) * uShake * 0.02;
+      if (uJumpscare > 0.01) {
+        float band = floor(vUv.y * 22.0);
+        float jump = step(0.86, rnd(vec2(band, floor(uTime * 20.0))));
+        uv.x += jump * (rnd(vec2(uTime * 3.0, band)) - 0.5) * 0.16 * uJumpscare;
+        uv.y += (rnd(vec2(band, uTime)) - 0.5) * 0.01 * uJumpscare;
+      }
       float ca = 0.0007 + uFear * 0.0018 + uSanityLow * 0.0015 + uShake * 0.002;
       vec3 col;
       col.r = texture2D(tDiffuse, uv + vec2(ca, 0.0)).r;
@@ -9978,6 +11199,8 @@ const HorrorShader = {
       col += grain * (0.008 + uFear * 0.01 + uSanityLow * 0.02);
       float d = distance(vUv, vec2(0.5));
       col *= 1.0 - smoothstep(0.42, 0.92, d) * (0.28 + uFear * 0.35 + uSanityLow * 0.2);
+      col.r *= 1.0 + uJumpscare * 0.35 * smoothstep(0.15, 0.95, d);
+      col = mix(col, vec3(dot(col, vec3(0.333))), uJumpscare * 0.25 * step(0.5, rnd(vec2(floor(uTime * 18.0), 7.0))));
       gl_FragColor = vec4(col, 1.0);
     }
   `,
@@ -9989,7 +11212,7 @@ function mergeStaticGeometry() {
   scene.updateMatrixWorld(true);
   const excluded = new Set();
   const excludeObj = o => { if (o) o.traverse(x => excluded.add(x)); };
-  excludeObj(monster); excludeObj(watcher);
+  excludeObj(monster); excludeObj(watcher); excludeObj(rake);
   pages.forEach(p => excludeObj(p.group));
   batteries.forEach(b => excludeObj(b.group));
   pills.forEach(p => excludeObj(p.group));
@@ -10029,15 +11252,15 @@ function mergeStaticGeometry() {
 function init() {
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x020203);
-  scene.fog = new THREE.FogExp2(0x040405, 0.045);
-  camera = new THREE.PerspectiveCamera(74, innerWidth / innerHeight, 0.08, 80);
+  scene.fog = new THREE.FogExp2(0x040405, 0.04);
+  camera = new THREE.PerspectiveCamera(74, innerWidth / innerHeight, 0.08, 120);
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setSize(innerWidth, innerHeight);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 1.28;
   document.body.appendChild(renderer.domElement);
   renderer.domElement.style.position = 'fixed';
   renderer.domElement.style.inset = '0';
@@ -10053,7 +11276,7 @@ function init() {
   // Post-processing zinciri: render -> bloom -> korku shader -> çıkış
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.42, 0.55, 0.78);
+  bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.55, 0.7, 0.72);
   composer.addPass(bloomPass);
   horrorPass = new ShaderPass(HorrorShader);
   composer.addPass(horrorPass);
@@ -10093,7 +11316,7 @@ function init() {
     document.querySelectorAll('.qualitySel').forEach(o => { if (o !== el) o.value = el.value; });
     const low = settings.quality === 'low';
     if (bloomPass) bloomPass.enabled = !low;
-    const pr = low ? 1 : Math.min(devicePixelRatio, 1.5);
+    const pr = low ? 1 : Math.min(devicePixelRatio, 2);
     renderer.setPixelRatio(pr);
     if (composer) composer.setPixelRatio(pr);
     saveSettings();
@@ -10114,6 +11337,13 @@ function init() {
   $('startBtn').addEventListener('click', startGame);
   $('mpCreateBtn').addEventListener('click', () => startMP(true));
   $('mpJoinBtn').addEventListener('click', () => startMP(false));
+  $('lobbyReadyBtn').addEventListener('click', () => {
+    mp.ready = !mp.ready;
+    mpSend({ kind: 'ready', ready: mp.ready });
+    renderLobby();
+  });
+  $('lobbyStartBtn').addEventListener('click', () => doMPStart());
+  $('lobbyLeaveBtn').addEventListener('click', () => location.reload());
   try { const savedName = localStorage.getItem('sonSayfaName'); if (savedName) $('mpName').value = savedName; } catch (e) {}
   $('resumeBtn').addEventListener('click', () => {
     $('pauseMenu').classList.add('hidden');
@@ -10156,6 +11386,12 @@ function init() {
     get watcherActive() { return watcherState.active; },
     tileToWorld,
     wakeMonster: () => { monsterAwake = true; monsterMode = 'stalk'; },
+    get rake() { return rake; },
+    get rakeMode() { return rakeMode; },
+    get rakeAwake() { return rakeAwake; },
+    wakeRake: () => { rakeAwake = true; rakeMode = 'stalk'; },
+    teleportRakeNearPlayer: () => { if (!rake) return false; rake.position.set(player.pos.x + 2.5, 0, player.pos.z); rakeAwake = true; return true; },
+    forceJumpscare: src => startJumpscare(src || 'smily'),
     setSanity: v => { sanity = v; },
     forceWatcher: () => spawnWatcher(),
     stopSpiderAnim: () => { if (monsterMixer) { monsterMixer.stopAllAction(); monsterCurrentAction = null; monsterMixer.update(0); } },
